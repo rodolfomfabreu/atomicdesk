@@ -28,8 +28,9 @@ pub use permanent_password::{
 };
 use permanent_password::{
     decode_permanent_password_h1_from_hashed_storage, decrypt_permanent_password_str_or_original,
-    encode_permanent_password_encrypted_storage_from_h1, password_is_empty_or_not_hashed,
-    preset_permanent_password_storage_matches_plain, DEFAULT_SALT_LEN, PASSWORD_ENC_VERSION,
+    encode_permanent_password_encrypted_storage_from_h1, encode_permanent_password_storage_from_h1,
+    password_is_empty_or_not_hashed, preset_permanent_password_storage_matches_plain,
+    DEFAULT_SALT_LEN, PASSWORD_ENC_VERSION,
 };
 
 use crate::{
@@ -69,7 +70,7 @@ lazy_static::lazy_static! {
     static ref ONLINE: Mutex<HashMap<String, i64>> = Default::default();
     pub static ref PROD_RENDEZVOUS_SERVER: RwLock<String> = RwLock::new("".to_owned());
     pub static ref EXE_RENDEZVOUS_SERVER: RwLock<String> = Default::default();
-    pub static ref APP_NAME: RwLock<String> = RwLock::new("RustDesk".to_owned());
+    pub static ref APP_NAME: RwLock<String> = RwLock::new("AtomicDesk".to_owned());
     static ref KEY_PAIR: Mutex<Option<KeyPair>> = Default::default();
     static ref USER_DEFAULT_CONFIG: RwLock<(UserDefaultConfig, Instant)> = RwLock::new((UserDefaultConfig::load(), Instant::now()));
     pub static ref NEW_STORED_PEER_CONFIG: Mutex<HashSet<String>> = Default::default();
@@ -81,6 +82,53 @@ lazy_static::lazy_static! {
     pub static ref OVERWRITE_LOCAL_SETTINGS: RwLock<HashMap<String, String>> = Default::default();
     pub static ref HARD_SETTINGS: RwLock<HashMap<String, String>> = Default::default();
     pub static ref BUILTIN_SETTINGS: RwLock<HashMap<String, String>> = Default::default();
+}
+
+// AtomicDesk: politica embutida (senha pre-definida + travas), sem depender de
+// custom.txt assinado. Aditivo: so preenche o que ainda nao foi definido, entao
+// um custom.txt (se um dia houver) continua tendo prioridade. A senha em claro
+// NUNCA entra aqui: so o hash (storage) + salt, gerados fora.
+pub fn apply_atomicdesk_policy() {
+    // Senha de suporte embutida. SUPORTE: para trocar a senha, altere apenas o
+    // valor de SUPPORT_PASSWORD abaixo e refaca o build. O hash e gerado aqui no
+    // build; a senha fica embutida no binario e o usuario da maquina controlada
+    // nao a ve nem consegue altera-la (telas de seguranca ficam ocultas e a troca
+    // de senha permanente fica desabilitada).
+    const SUPPORT_PASSWORD: &str = "AtD-NsKrb0H81NLy";
+    const PRESET_SALT: &str = "858e245d4c371b53887a72b9a11f6034";
+    if !SUPPORT_PASSWORD.is_empty() && !PRESET_SALT.is_empty() {
+        let h1 = compute_permanent_password_h1(SUPPORT_PASSWORD, PRESET_SALT);
+        let storage = encode_permanent_password_storage_from_h1(&h1);
+        let mut h = HARD_SETTINGS.write().unwrap();
+        h.entry("password".to_owned()).or_insert_with(|| storage);
+        h.entry("salt".to_owned())
+            .or_insert_with(|| PRESET_SALT.to_owned());
+    }
+    // Travas de interface (suporte-only): oculta telas de servidor/seguranca e
+    // impede a troca da senha permanente na maquina controlada.
+    {
+        let mut b = BUILTIN_SETTINGS.write().unwrap();
+        for (k, v) in [
+            ("disable-change-permanent-password", "Y"),
+            ("hide-security-settings", "Y"),
+            ("hide-server-settings", "Y"),
+            ("remove-preset-password-warning", "Y"),
+        ] {
+            b.entry(k.to_owned()).or_insert_with(|| v.to_owned());
+        }
+    }
+    // Defaults de video para eliminar a tela preta de fabrica: codec por software
+    // (remove H264/H265 por hardware da negociacao) e render por software na UI.
+    {
+        let mut d = DEFAULT_SETTINGS.write().unwrap();
+        for (k, v) in [
+            ("enable-hwcodec", "N"),
+            ("codec-preference", "vp9"),
+            ("allow-always-software-render", "Y"),
+        ] {
+            d.entry(k.to_owned()).or_insert_with(|| v.to_owned());
+        }
+    }
 }
 
 #[cfg(target_os = "android")]
@@ -114,8 +162,8 @@ const CHARS: &[char] = &[
     'm', 'n', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 'z',
 ];
 
-pub const RENDEZVOUS_SERVERS: &[&str] = &["rs-ny.rustdesk.com"];
-pub const RS_PUB_KEY: &str = "OeVuKk5nlHiXp+APNn0Y3pC1Iwpwn44JGqrQCsWqmBw=";
+pub const RENDEZVOUS_SERVERS: &[&str] = &["2.24.94.172"];
+pub const RS_PUB_KEY: &str = "CMP2cyqkonM7xaFmCthK0+SH5CjfIMJOx2lyrzcyuhc=";
 
 pub const RENDEZVOUS_PORT: i32 = 21116;
 pub const RELAY_PORT: i32 = 21117;
