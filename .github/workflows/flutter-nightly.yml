@@ -5,7 +5,11 @@ on:
     # schedule build every night
     - cron: "0 0 * * *"
   workflow_dispatch:
-
+permissions:
+  contents: write
+  packages: write
+  id-token: write
+  actions: read
 jobs:
   run-flutter-nightly-build:
     uses: ./.github/workflows/flutter-build.yml
