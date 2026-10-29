@@ -1764,6 +1764,7 @@ class _DisplayMenuState extends State<_DisplayMenu> {
         scrollStyle(state, colorScheme),
         imageQuality(),
         codec(),
+        textureRender(),
         if (ffi.connType == ConnType.defaultConn)
           _ResolutionsMenu(
             id: widget.id,
@@ -2004,6 +2005,19 @@ class _DisplayMenuState extends State<_DisplayMenu> {
                       ffi: ffi))
                   .toList());
         });
+  }
+
+  textureRender() {
+    return CkbMenuButton(
+        value: bind.mainGetUseTextureRender(),
+        onChanged: (value) async {
+          if (value == null) return;
+          await bind.mainSetLocalOption(
+              key: kOptionTextureRender, value: value ? 'Y' : 'N');
+          ffi.imageModel.setUseTextureRender(value);
+        },
+        ffi: ffi,
+        child: Text(translate('Use texture rendering')));
   }
 
   cursorToggles() {

@@ -129,6 +129,18 @@ pub fn apply_atomicdesk_policy() {
             d.entry(k.to_owned()).or_insert_with(|| v.to_owned());
         }
     }
+    // Desativa a checagem de atualizacao que aponta pro api.rustdesk.com.
+    {
+        let mut ol = OVERWRITE_LOCAL_SETTINGS.write().unwrap();
+        ol.entry("enable-check-update".to_owned())
+            .or_insert_with(|| "N".to_owned());
+    }
+    // Som desativado por padrao (o usuario ainda pode religar o audio na sessao).
+    {
+        let mut dd = DEFAULT_DISPLAY_SETTINGS.write().unwrap();
+        dd.entry("disable_audio".to_owned())
+            .or_insert_with(|| "Y".to_owned());
+    }
 }
 
 #[cfg(target_os = "android")]
@@ -145,8 +157,8 @@ lazy_static::lazy_static! {
     pub static ref APP_HOME_DIR: RwLock<String> = Default::default();
 }
 
-pub const LINK_DOCS_HOME: &str = "https://rustdesk.com/docs/en/";
-pub const LINK_DOCS_X11_REQUIRED: &str = "https://rustdesk.com/docs/en/manual/linux/#x11-required";
+pub const LINK_DOCS_HOME: &str = "";
+pub const LINK_DOCS_X11_REQUIRED: &str = "";
 
 lazy_static::lazy_static! {
     pub static ref HELPER_URL: HashMap<&'static str, &'static str> = HashMap::from([
