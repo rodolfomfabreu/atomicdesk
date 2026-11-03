@@ -15,8 +15,9 @@ modulos de chamados e patrimonio.
 ## O que tem de proprio (vs. RustDesk)
 
 - **Marca AtomicDesk**: nome, janela, icones, link `atomicdesk://`, textos dos idiomas.
-- **Servidor embutido**: `2.24.94.172` + chave publica — o cliente ja nasce
-  apontado pro servidor, sem configuracao.
+- **Servidor embutido**: servidor proprio + chave publica ja embutidos (em
+  `libs/hbb_common/src/config.rs`) — o cliente nasce apontado pro servidor, sem
+  configuracao. Endereco/chave nao ficam documentados aqui.
 - **Senha de suporte pre-definida e travada** (telas de servidor/seguranca
   ocultas; usuario da maquina nao ve nem troca). Definida em
   `libs/hbb_common/src/config.rs` (`apply_atomicdesk_policy`).

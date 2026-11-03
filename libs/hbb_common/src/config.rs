@@ -89,15 +89,16 @@ lazy_static::lazy_static! {
 // um custom.txt (se um dia houver) continua tendo prioridade. A senha em claro
 // NUNCA entra aqui: so o hash (storage) + salt, gerados fora.
 pub fn apply_atomicdesk_policy() {
-    // Senha de suporte embutida. SUPORTE: para trocar a senha, altere apenas o
-    // valor de SUPPORT_PASSWORD abaixo e refaca o build. O hash e gerado aqui no
-    // build; a senha fica embutida no binario e o usuario da maquina controlada
-    // nao a ve nem consegue altera-la (telas de seguranca ficam ocultas e a troca
-    // de senha permanente fica desabilitada).
-    const SUPPORT_PASSWORD: &str = "AtD-NsKrb0H81NLy";
+    // Senha de suporte: NUNCA fica em texto no codigo. Vem de variavel de
+    // ambiente definida no build (GitHub Actions secret
+    // ATOMICDESK_SUPPORT_PASSWORD, ou env local antes de compilar). option_env!
+    // le em tempo de compilacao; sem a variavel, o build sai SEM senha pre-definida.
+    // O hash e gerado no build e embutido no binario; o usuario da maquina nao a
+    // ve nem troca (telas de seguranca ocultas, troca de senha desabilitada).
+    let support_password = option_env!("ATOMICDESK_SUPPORT_PASSWORD").unwrap_or("");
     const PRESET_SALT: &str = "858e245d4c371b53887a72b9a11f6034";
-    if !SUPPORT_PASSWORD.is_empty() && !PRESET_SALT.is_empty() {
-        let h1 = compute_permanent_password_h1(SUPPORT_PASSWORD, PRESET_SALT);
+    if !support_password.is_empty() && !PRESET_SALT.is_empty() {
+        let h1 = compute_permanent_password_h1(support_password, PRESET_SALT);
         let storage = encode_permanent_password_storage_from_h1(&h1);
         let mut h = HARD_SETTINGS.write().unwrap();
         h.entry("password".to_owned()).or_insert_with(|| storage);
@@ -174,7 +175,14 @@ const CHARS: &[char] = &[
     'm', 'n', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 'z',
 ];
 
-pub const RENDEZVOUS_SERVERS: &[&str] = &["2.24.94.172"];
+// Servidor embutido: vem de variavel de ambiente no build (ATOMICDESK_SERVER),
+// nunca fixo no codigo. option_env! le em tempo de compilacao; sem a variavel o
+// build sai sem servidor (precisa setar ATOMICDESK_SERVER ao compilar).
+const ATOMICDESK_SERVER: &str = match option_env!("ATOMICDESK_SERVER") {
+    Some(s) => s,
+    None => "",
+};
+pub const RENDEZVOUS_SERVERS: &[&str] = &[ATOMICDESK_SERVER];
 pub const RS_PUB_KEY: &str = "CMP2cyqkonM7xaFmCthK0+SH5CjfIMJOx2lyrzcyuhc=";
 
 pub const RENDEZVOUS_PORT: i32 = 21116;
