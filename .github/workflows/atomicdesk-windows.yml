@@ -420,7 +420,6 @@ jobs:
           # Minutos entre envios (1 a 60). Opcional, padrao 5.
           #atomicbio-intervalo=5
           CONF
-          sed -i 's/^          //' ./rustdesk/atomicbio.conf.exemplo
           cat ./rustdesk/atomicbio.conf.exemplo
 
       - name: Upload unsigned

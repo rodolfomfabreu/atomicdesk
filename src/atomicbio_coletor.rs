@@ -24,7 +24,6 @@
 //! arquivos (principio 5 da arquitetura).
 
 use std::{
-    collections::HashMap,
     net::UdpSocket,
     sync::{
         atomic::{AtomicBool, Ordering},
@@ -73,35 +72,31 @@ static HARDWARE: OnceLock<Hardware> = OnceLock::new();
 /// Nao e o `custom.txt` do RustDesk: aquele e verificado por assinatura contra
 /// a chave publica deles e nao temos como assinar.
 const ARQUIVO_CONF: &str = "atomicbio.conf";
-static CONF: OnceLock<HashMap<String, String>> = OnceLock::new();
 
+/// Lido a cada consulta, de proposito: o tecnico instala o MSI e so depois
+/// copia o arquivo, entao cache de leitura unica guardaria "vazio" e exigiria
+/// reiniciar o servico. Sao poucos bytes a cada ciclo de minutos, e permite
+/// corrigir a URL de uma maquina sem reinstalar nada.
 fn do_arquivo(chave: &str) -> Option<String> {
-    CONF.get_or_init(|| {
-        let mut m = HashMap::new();
-        let Some(dir) = std::env::current_exe()
-            .ok()
-            .and_then(|p| p.parent().map(|p| p.to_path_buf()))
-        else {
-            return m;
+    let exe = std::env::current_exe().ok()?;
+    let dir = exe.parent()?;
+    let txt = std::fs::read_to_string(dir.join(ARQUIVO_CONF)).ok()?;
+    for linha in txt.lines() {
+        let linha = linha.trim();
+        if linha.is_empty() || linha.starts_with('#') {
+            continue;
+        }
+        let Some((k, v)) = linha.split_once('=') else {
+            continue;
         };
-        let Ok(txt) = std::fs::read_to_string(dir.join(ARQUIVO_CONF)) else {
-            return m;
-        };
-        for linha in txt.lines() {
-            let linha = linha.trim();
-            if linha.is_empty() || linha.starts_with('#') {
-                continue;
-            }
-            if let Some((k, v)) = linha.split_once('=') {
-                m.insert(k.trim().to_lowercase(), v.trim().to_owned());
+        if k.trim().eq_ignore_ascii_case(chave) {
+            let v = v.trim();
+            if !v.is_empty() {
+                return Some(v.to_owned());
             }
         }
-        log::info!("atomicbio coletor: {} chaves lidas de {}", m.len(), ARQUIVO_CONF);
-        m
-    })
-    .get(chave)
-    .map(|v| v.trim().to_owned())
-    .filter(|v| !v.is_empty())
+    }
+    None
 }
 
 /// Precedencia: arquivo da unidade > opcao gravada na maquina (--option) >
