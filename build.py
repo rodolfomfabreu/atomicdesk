@@ -20,6 +20,29 @@ from pathlib import Path
 # packaging container runs 3.6 and chdir's into flutter/ before it reaches the libdrmtap code.
 REPO_ROOT = os.path.dirname(os.path.abspath(__file__))
 
+
+# Segredos de build do AtomicDesk (.env na raiz do repo): exporta como variavel
+# de ambiente para o option_env! do Rust enxergar em tempo de compilacao.
+# Variavel ja presente no ambiente (ex.: secret do CI) tem prioridade sobre o
+# arquivo, entao o CI nao depende de um .env commitado.
+def _carrega_env_atomicdesk():
+    caminho = os.path.join(REPO_ROOT, '.env')
+    if not os.path.exists(caminho):
+        return
+    with open(caminho, encoding='utf-8') as arquivo:
+        for linha in arquivo:
+            linha = linha.strip()
+            if not linha or linha.startswith('#') or '=' not in linha:
+                continue
+            chave, _, valor = linha.partition('=')
+            chave = chave.strip()
+            valor = valor.strip().strip('"').strip("'")
+            if chave and chave not in os.environ:
+                os.environ[chave] = valor
+
+
+_carrega_env_atomicdesk()
+
 windows = platform.platform().startswith('Windows')
 osx = platform.platform().startswith(
     'Darwin') or platform.platform().startswith("macOS")

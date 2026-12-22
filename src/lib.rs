@@ -68,6 +68,10 @@ mod ui_session_interface;
 
 mod hbbs_http;
 
+// AtomicDesk -> atomicbio: inventario da maquina para o patrimonio (2026-12-21)
+#[cfg(windows)]
+mod atomicbio_coletor;
+
 #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
 pub mod clipboard_file;
 

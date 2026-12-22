@@ -183,7 +183,14 @@ const ATOMICDESK_SERVER: &str = match option_env!("ATOMICDESK_SERVER") {
     None => "",
 };
 pub const RENDEZVOUS_SERVERS: &[&str] = &[ATOMICDESK_SERVER];
-pub const RS_PUB_KEY: &str = "CMP2cyqkonM7xaFmCthK0+SH5CjfIMJOx2lyrzcyuhc=";
+// Chave publica do servidor: mesma logica do ATOMICDESK_SERVER acima - vem de
+// variavel de ambiente no build (ATOMICDESK_KEY), nunca fixa no codigo. Sem a
+// variavel o build sai sem chave e o cliente nao autentica no servidor.
+const ATOMICDESK_KEY: &str = match option_env!("ATOMICDESK_KEY") {
+    Some(s) => s,
+    None => "",
+};
+pub const RS_PUB_KEY: &str = ATOMICDESK_KEY;
 
 pub const RENDEZVOUS_PORT: i32 = 21116;
 pub const RELAY_PORT: i32 = 21117;

@@ -282,6 +282,8 @@ impl RendezvousMediator {
         #[cfg(target_os = "windows")]
         if crate::platform::is_installed() && crate::is_server() {
             crate::updater::start_auto_update();
+            // AtomicDesk: inventario para o patrimonio do atomicbio (2026-12-21)
+            crate::atomicbio_coletor::start();
         }
         check_zombie();
         let server = new_server();

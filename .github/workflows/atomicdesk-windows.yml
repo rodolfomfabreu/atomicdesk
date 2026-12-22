@@ -51,6 +51,14 @@ env:
   UPLOAD_ARTIFACT: "${{ inputs.upload-artifact }}"
   PUBLISH_UPDATE_METADATA: "${{ inputs.publish-update-metadata }}"
   SIGN_BASE_URL: "${{ secrets.SIGN_BASE_URL }}-2"
+  # Servidor e chave publica embutidos no cliente (libs/hbb_common/src/config.rs).
+  # Cadastrar em Settings > Secrets and variables > Actions.
+  ATOMICDESK_SERVER: "${{ secrets.ATOMICDESK_SERVER }}"
+  ATOMICDESK_KEY: "${{ secrets.ATOMICDESK_KEY }}"
+  # Inventario para o patrimonio do atomicbio (2026-12-21, src/atomicbio_coletor.rs).
+  # Opcionais: sem eles o coletor so liga com --option atomicbio-url / atomicbio-token.
+  ATOMICDESK_ATOMICBIO_URL: "${{ secrets.ATOMICDESK_ATOMICBIO_URL }}"
+  ATOMICDESK_ATOMICBIO_TOKEN: "${{ secrets.ATOMICDESK_ATOMICBIO_TOKEN }}"
 
 
 jobs:
