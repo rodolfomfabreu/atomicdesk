@@ -1022,9 +1022,18 @@ pub fn check_software_update() {
 
 pub(crate) fn release_id_from_update_url(update_url: &str) -> ResultType<String> {
     let url = url::Url::parse(update_url)?;
-    if url.scheme() != "https" || url.host_str() != Some("github.com") {
+    // Host esperado: o nosso quando o build define ATOMICDESK_UPDATE_HOST, senao
+    // o do RustDesk. Travar o host aqui e o que impede um servidor de versao
+    // comprometido de apontar o download para outro dominio.
+    let host_esperado = if hbb_common::config::UPDATE_HOST.is_empty() {
+        "github.com"
+    } else {
+        hbb_common::config::UPDATE_HOST
+    };
+    if url.scheme() != "https" || url.host_str() != Some(host_esperado) {
         bail!(
-            "Update URL is not a GitHub HTTPS release URL: {}",
+            "Update URL is not a {} HTTPS release URL: {}",
+            host_esperado,
             update_url
         );
     }
@@ -1049,13 +1058,26 @@ pub(crate) fn release_id_from_update_url(update_url: &str) -> ResultType<String>
         bail!("Update URL has no path: {}", update_url);
     };
     let segments = segments.collect::<Vec<_>>();
-    let release_id = match segments.as_slice() {
-        ["rustdesk", "rustdesk", "releases", "tag", release_id] => *release_id,
-        ["rustdesk", "rustdesk", "releases", "tag", release_id, ""] => *release_id,
-        _ => bail!(
-            "Update URL is not a AtomicDesk release tag URL: {}",
-            update_url
-        ),
+    // No nosso host o caminho e mais curto (/releases/tag/<id>), porque nao ha
+    // dono e repositorio a atravessar como no GitHub.
+    let release_id = if hbb_common::config::UPDATE_HOST.is_empty() {
+        match segments.as_slice() {
+            ["rustdesk", "rustdesk", "releases", "tag", release_id] => *release_id,
+            ["rustdesk", "rustdesk", "releases", "tag", release_id, ""] => *release_id,
+            _ => bail!(
+                "Update URL is not a AtomicDesk release tag URL: {}",
+                update_url
+            ),
+        }
+    } else {
+        match segments.as_slice() {
+            ["releases", "tag", release_id] => *release_id,
+            ["releases", "tag", release_id, ""] => *release_id,
+            _ => bail!(
+                "Update URL is not a AtomicDesk release tag URL: {}",
+                update_url
+            ),
+        }
     };
     if release_id.is_empty()
         || release_id == "."

@@ -9,6 +9,10 @@ on:
       upload-tag:
         type: string
         default: "nightly"
+      publish-update-metadata:
+        description: "Gera e assina os metadados de atualizacao automatica. Exige que upload-tag seja uma versao (ex.: 1.5.2), nao 'nightly'."
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -59,6 +63,10 @@ env:
   # Opcionais: sem eles o coletor so liga com --option atomicbio-url / atomicbio-token.
   ATOMICDESK_ATOMICBIO_URL: "${{ secrets.ATOMICDESK_ATOMICBIO_URL }}"
   ATOMICDESK_ATOMICBIO_TOKEN: "${{ secrets.ATOMICDESK_ATOMICBIO_TOKEN }}"
+  # Atualizacao automatica na nossa infraestrutura. Vazias = comportamento
+  # original (GitHub do RustDesk). Nao sao segredo: sao endereco publico.
+  ATOMICDESK_UPDATE_HOST: "${{ secrets.ATOMICDESK_UPDATE_HOST }}"
+  ATOMICDESK_UPDATE_CHECK_URL: "${{ secrets.ATOMICDESK_UPDATE_CHECK_URL }}"
 
 
 jobs:
@@ -95,7 +103,7 @@ jobs:
         if: ${{ inputs.publish-update-metadata }}
         env:
           RUSTDESK_UPDATE_ED25519_SEED: ${{ secrets.RUSTDESK_UPDATE_ED25519_SEED }}
-          RUSTDESK_UPDATE_ED25519_PUBLIC_KEY: ${{ vars.RUSTDESK_UPDATE_ED25519_PUBLIC_KEY }}
+          RUSTDESK_UPDATE_ED25519_PUBLIC_KEY: ${{ secrets.RUSTDESK_UPDATE_ED25519_PUBLIC_KEY }}
         run: python res/update/generate_update_metadata.py check-key
 
 
@@ -152,6 +160,21 @@ jobs:
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           submodules: recursive
+
+      # Unica fonte da versao: o Cargo.toml. Antes ela vivia tambem no env do
+      # workflow, e bumpar so um dos dois quebrava o build la na frente, no
+      # "Verify Windows Flutter version", depois de compilar tudo.
+      - name: Ler versao do Cargo.toml
+        shell: bash
+        run: |
+          set -eu
+          V=$(grep -m1 '^version' Cargo.toml | sed 's/.*"\(.*\)".*/\1/')
+          case "$V" in
+            [0-9]*.[0-9]*.[0-9]*) ;;
+            *) echo "Versao invalida no Cargo.toml: '$V'" >&2; exit 1 ;;
+          esac
+          echo "VERSION=$V" >> $GITHUB_ENV
+          echo "Versao desta build: $V"
 
       - name: Restore bridge files
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
@@ -483,6 +506,60 @@ jobs:
           $msi = Get-ChildItem ./Package/bin/*/Release/en-us/Package.msi | Select-Object -First 1
           mv $msi.FullName ../../SignOutput/rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}.msi
           sha256sum ../../SignOutput/rustdesk-*.msi
+
+      # Gera o rustdesk-update.json e a assinatura .sig. O cliente so aceita
+      # atualizacao assinada pela nossa chave (TRUSTED_UPDATE_KEYS no
+      # update_metadata.rs), e o job validate-update-metadata-keys ja conferiu
+      # que a semente do secret casa com a chave embutida no binario.
+      - name: Gerar e assinar metadados de atualizacao
+        if: env.UPLOAD_ARTIFACT == 'true' && env.PUBLISH_UPDATE_METADATA == 'true'
+        shell: bash
+        env:
+          RUSTDESK_UPDATE_ED25519_SEED: ${{ secrets.RUSTDESK_UPDATE_ED25519_SEED }}
+          RUSTDESK_UPDATE_ED25519_PUBLIC_KEY: ${{ secrets.RUSTDESK_UPDATE_ED25519_PUBLIC_KEY }}
+          UPDATE_HOST: ${{ secrets.ATOMICDESK_UPDATE_HOST }}
+        run: |
+          set -eu
+          if [ -z "${UPDATE_HOST}" ]; then
+            echo "ATOMICDESK_UPDATE_HOST nao definido: o cliente procuraria atualizacao no GitHub do RustDesk." >&2
+            exit 1
+          fi
+          python -m pip install --only-binary=:all: --require-hashes -r res/update/update_metadata_requirements.txt
+          MSI="./SignOutput/rustdesk-${VERSION}-${{ matrix.job.arch }}.msi"
+          EXE="./SignOutput/rustdesk-${VERSION}-${{ matrix.job.arch }}.exe"
+          python res/update/generate_update_metadata.py sign \
+            --artifact windows x86_64 msi "$MSI" \
+            --artifact windows x86_64 exe "$EXE" \
+            --version "${VERSION}" \
+            --release-id "${TAG_NAME}" \
+            --package-id rustdesk \
+            --release-base-url "https://${UPDATE_HOST}/releases/download" \
+            --published-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --metadata-out ./SignOutput/rustdesk-update.json \
+            --signature-out ./SignOutput/rustdesk-update.json.sig
+          python res/update/generate_update_metadata.py verify \
+            --metadata ./SignOutput/rustdesk-update.json \
+            --signature ./SignOutput/rustdesk-update.json.sig \
+            --artifact "$MSI" --artifact "$EXE" \
+            --version "${VERSION}" \
+            --release-id "${TAG_NAME}" \
+            --package-id rustdesk \
+            --release-base-url "https://${UPDATE_HOST}/releases/download"
+          echo "--- rustdesk-update.json ---"; cat ./SignOutput/rustdesk-update.json
+
+      # Tudo o que precisa ir para o VPS, num pacote so: copie o conteudo para
+      # <raiz do site>/releases/download/<tag>/ e a atualizacao automatica funciona.
+      - name: Upload pacote para o VPS
+        if: env.UPLOAD_ARTIFACT == 'true' && env.PUBLISH_UPDATE_METADATA == 'true'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: atomicdesk-vps-${{ inputs.upload-tag }}-${{ matrix.job.arch }}
+          path: |
+            ./SignOutput/rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}.msi
+            ./SignOutput/rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}.exe
+            ./SignOutput/rustdesk-update.json
+            ./SignOutput/rustdesk-update.json.sig
+          if-no-files-found: error
 
       - name: Build pre-built MSI template
         # Two things this works around: preprocess.py rewrites res/msi in place, so the

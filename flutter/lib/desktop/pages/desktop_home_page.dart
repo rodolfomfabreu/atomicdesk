@@ -430,8 +430,10 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   Widget buildHelpCards(String updateUrl) {
     if (!bind.isCustomClient() &&
         updateUrl.isNotEmpty &&
-        !isCardClosed &&
-        bind.mainUriPrefixSync().contains('rustdesk')) {
+        !isCardClosed) {
+      // Condicao original exigia que o prefixo de URI contivesse "rustdesk";
+      // no AtomicDesk ele e "atomicdesk", entao o aviso de atualizacao nunca
+      // aparecia. Agora basta haver atualizacao disponivel.
       final isToUpdate = (isWindows || isMacOS) && bind.mainIsInstalled();
       String btnText = isToUpdate ? 'Update' : 'Download';
       GestureTapCallback onPressed = () async {

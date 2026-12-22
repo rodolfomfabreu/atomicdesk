@@ -508,7 +508,11 @@ pub const VER_TYPE_RUSTDESK_CLIENT: &str = "rustdesk-client";
 pub const VER_TYPE_RUSTDESK_SERVER: &str = "rustdesk-server";
 
 pub fn version_check_request(typ: String) -> (VersionCheckRequest, String) {
-    const URL: &str = "https://api.rustdesk.com/version/latest";
+    let url = if crate::config::UPDATE_CHECK_URL.is_empty() {
+        "https://api.rustdesk.com/version/latest"
+    } else {
+        crate::config::UPDATE_CHECK_URL
+    };
 
     use sysinfo::System;
     let system = System::new();
@@ -525,7 +529,7 @@ pub fn version_check_request(typ: String) -> (VersionCheckRequest, String) {
             device_id,
             typ,
         },
-        URL.to_string(),
+        url.to_string(),
     )
 }
 

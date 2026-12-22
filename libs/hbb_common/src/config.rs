@@ -208,6 +208,25 @@ const ATOMICDESK_KEY: &str = match option_env!("ATOMICDESK_KEY") {
 };
 pub const RS_PUB_KEY: &str = ATOMICDESK_KEY;
 
+// Atualizacao automatica servida pela nossa propria infraestrutura, no lugar
+// do GitHub do RustDesk. Duas variaveis de build, vazias por padrao: sem elas
+// o comportamento original e preservado.
+//   ATOMICDESK_UPDATE_HOST       host que serve os arquivos (sem esquema, sem porta)
+//   ATOMICDESK_UPDATE_CHECK_URL  endereco consultado para saber a versao mais nova
+// O host e checado contra esta constante no parser da URL de release, entao
+// um servidor comprometido nao consegue redirecionar o download para outro
+// dominio: continua valendo https, sem porta explicita, sem credenciais.
+const ATOMICDESK_UPDATE_HOST_: &str = match option_env!("ATOMICDESK_UPDATE_HOST") {
+    Some(s) => s,
+    None => "",
+};
+pub const UPDATE_HOST: &str = ATOMICDESK_UPDATE_HOST_;
+const ATOMICDESK_UPDATE_CHECK_URL_: &str = match option_env!("ATOMICDESK_UPDATE_CHECK_URL") {
+    Some(s) => s,
+    None => "",
+};
+pub const UPDATE_CHECK_URL: &str = ATOMICDESK_UPDATE_CHECK_URL_;
+
 pub const RENDEZVOUS_PORT: i32 = 21116;
 pub const RELAY_PORT: i32 = 21117;
 pub const WS_RENDEZVOUS_PORT: i32 = 21118;

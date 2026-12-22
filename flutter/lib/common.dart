@@ -3737,9 +3737,7 @@ Widget loadPowered(BuildContext context) {
   return MouseRegion(
     cursor: SystemMouseCursors.click,
     child: GestureDetector(
-      onTap: () {
-        launchUrl(Uri.parse('https://rustdesk.com'));
-      },
+      onTap: () {},
       child: Opacity(
           opacity: 0.5,
           child: Text(
