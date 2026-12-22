@@ -217,23 +217,32 @@ jobs:
       - name: Replace engine with rustdesk custom flutter engine
         if: ${{ matrix.job.arch == 'x86_64' }}
         run: |
-          flutter doctor -v
-          flutter precache --windows
+          # Usa o caminho devolvido pela action em vez do PATH e de um caminho fixo
+          # do hostedtoolcache: a v2.12.0 nem sempre exporta o PATH nas imagens
+          # novas do runner, e o layout do cache ja mudou de lugar antes.
+          $flutterRoot = "${{ steps.flutter.outputs['CACHE-PATH'] }}"
+          Write-Host "Flutter root: $flutterRoot"
+          & "$flutterRoot\bin\flutter.bat" doctor -v
+          & "$flutterRoot\bin\flutter.bat" precache --windows
           Invoke-WebRequest -Uri https://github.com/rustdesk/engine/releases/download/main/windows-x64-release.zip -OutFile windows-x64-release.zip
           Expand-Archive -Path windows-x64-release.zip -DestinationPath windows-x64-release
-          mv -Force windows-x64-release/*  C:/hostedtoolcache/windows/flutter/stable-${{ env.FLUTTER_VERSION }}-x64/bin/cache/artifacts/engine/windows-x64-release/
+          $destino = "$flutterRoot\bin\cache\artifacts\engine\windows-x64-release"
+          New-Item -ItemType Directory -Force -Path $destino | Out-Null
+          Move-Item -Force windows-x64-release/* $destino
 
       - name: Patch flutter
         # x64 stays on Flutter 3.24.5, which needs the dropdown filter patch.
         # arm64 is on Flutter 3.44 (patched separately below) and does not use this patch.
         if: ${{ matrix.job.arch == 'x86_64' }}
-        shell: bash
         run: |
-          cp .github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff $(dirname $(dirname $(which flutter)))
-          cd $(dirname $(dirname $(which flutter)))
-          if [[ "3.24.5" == ${{env.FLUTTER_VERSION}} ]]; then
+          # Mesmo motivo do passo acima: nao depender de `which flutter`.
+          $flutterRoot = "${{ steps.flutter.outputs['CACHE-PATH'] }}"
+          Copy-Item .github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff $flutterRoot
+          Push-Location $flutterRoot
+          if ("3.24.5" -eq "${{ env.FLUTTER_VERSION }}") {
             git apply flutter_3.24.4_dropdown_menu_enableFilter.diff
-          fi
+          }
+          Pop-Location
 
       - name: Patch RustDesk sources for Flutter 3.44 (arm64)
         # arm64 is the only target on Flutter 3.44; apply its source/pubspec deltas on the fly
