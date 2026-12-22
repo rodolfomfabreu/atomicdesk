@@ -1394,6 +1394,34 @@ impl Config {
         true
     }
 
+    /// Igual a `set_permanent_password`, sem a trava de interface.
+    ///
+    /// `disable-change-permanent-password` existe para impedir que o USUARIO da
+    /// maquina troque a senha, nao o proprio agente. O coletor precisa gravar a
+    /// senha por maquina que ele gera e registra no patrimonio (AtomicDesk,
+    /// 2026-12-22) - antes havia uma senha unica para toda a organizacao,
+    /// embutida no binario. Nao usar fora do coletor.
+    pub fn set_permanent_password_do_agente(password: &str) -> bool {
+        let mut config = CONFIG.write().unwrap();
+
+        let stored = if password.is_empty() {
+            Some(String::new())
+        } else {
+            Self::compute_permanent_password_storage_for_update(&mut config, password)
+        };
+        let Some(stored) = stored else {
+            log::error!("Failed to compute permanent password storage; refusing update");
+            return false;
+        };
+        if stored == config.password {
+            return true;
+        }
+        config.password = stored;
+        config.store();
+        Self::clear_trusted_devices();
+        true
+    }
+
     fn compute_permanent_password_storage_for_update(
         config: &mut Config,
         password: &str,

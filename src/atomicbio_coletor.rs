@@ -42,6 +42,10 @@ use serde_json::{json, Value};
 
 const OPCAO_URL: &str = "atomicbio-url";
 const OPCAO_TOKEN: &str = "atomicbio-token";
+// Texto da senha de suporte desta maquina. A senha permanente e guardada
+// como hash e nao da para ler de volta, entao o texto fica aqui para o
+// coletor poder reenviar ate o servidor registrar (a API grava uma vez so).
+const OPCAO_SENHA: &str = "atomicbio-senha-suporte";
 const OPCAO_INTERVALO: &str = "atomicbio-intervalo";
 const INTERVALO_PADRAO_MIN: u64 = 5;
 // Mesmo criterio do coletor PowerShell (-DiscoAlertaPct 10 / -DiscoAlertaGb 5)
@@ -74,6 +78,26 @@ fn url() -> String {
 
 fn token() -> String {
     opcao(OPCAO_TOKEN, option_env!("ATOMICDESK_ATOMICBIO_TOKEN"))
+}
+
+/// Senha de suporte desta maquina. Na primeira execucao gera uma aleatoria,
+/// grava como senha permanente e guarda o texto para os proximos heartbeats.
+/// Vazio significa "nao consegui definir" - o servidor simplesmente nao recebe
+/// o campo e a maquina segue com a senha de fabrica do build.
+fn senha_suporte() -> String {
+    let atual = Config::get_option(OPCAO_SENHA);
+    if !atual.trim().is_empty() {
+        return atual.trim().to_owned();
+    }
+    let nova = Config::get_auto_password(12);
+    if Config::set_permanent_password_do_agente(&nova) {
+        Config::set_option(OPCAO_SENHA.to_owned(), nova.clone());
+        log::info!("atomicbio coletor: senha de suporte propria definida");
+        nova
+    } else {
+        log::warn!("atomicbio coletor: falha ao definir a senha de suporte propria");
+        String::new()
+    }
 }
 
 fn intervalo() -> Duration {
@@ -204,6 +228,7 @@ fn coletar(host: &str) -> Value {
 
     json!({
         "atomicdesk_id": Config::get_id(),
+        "senha_suporte": senha_suporte(),
         "origem": "AGENTE",
         "versao_coletor": format!("agente-{}", crate::VERSION),
         "maquina": {

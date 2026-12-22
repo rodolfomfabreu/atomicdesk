@@ -173,11 +173,35 @@ jobs:
         # subosito only ships an x64 Windows SDK (Flutter's release manifest lists x64 only),
         # so it installs x64 on both arches. The arm64 runner re-bootstraps Dart to arm64 in
         # the next step.
-        uses: subosito/flutter-action@2783a3f08e1baf891508463f8c6653c258246225  # v2.12.0; https://github.com/subosito/flutter-action/issues/277
+        uses: subosito/flutter-action@v2  # era v2.12.0 (2023): nao instalava nada nas imagens novas do runner
         with:
           channel: "stable"
           flutter-version: ${{ matrix.job.arch == 'aarch64' && env.FLUTTER_WINDOWS_ARM_VERSION || env.FLUTTER_VERSION }}
           architecture: x64
+
+      # Falha em segundos, com o diretorio listado, se o SDK nao estiver onde
+      # a action diz que esta - em vez de estourar 10 min depois num passo
+      # qualquer que chama `flutter`. Exporta FLUTTER_BIN/FLUTTER_DIR para os
+      # passos seguintes nao dependerem do PATH.
+      - name: Conferir instalacao do Flutter
+        shell: pwsh
+        run: |
+          $cache = "${{ steps.flutter.outputs['CACHE-PATH'] }}"
+          Write-Host "FLUTTER_ROOT=$env:FLUTTER_ROOT"
+          Write-Host "CACHE-PATH=$cache"
+          Write-Host "CHANNEL=${{ steps.flutter.outputs.CHANNEL }} VERSION=${{ steps.flutter.outputs.VERSION }}"
+          $raiz = if ($env:FLUTTER_ROOT -and (Test-Path "$env:FLUTTER_ROOT\bin\flutter.bat")) { $env:FLUTTER_ROOT } else { $cache }
+          if (-not (Test-Path "$raiz\bin\flutter.bat")) {
+            Write-Host "--- conteudo de $raiz ---"
+            Get-ChildItem $raiz -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_.Name }
+            Write-Host "--- conteudo do hostedtoolcache/flutter ---"
+            Get-ChildItem "C:\hostedtoolcache\windows\flutter" -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_.Name }
+            Write-Error "Flutter nao foi instalado (flutter.bat ausente em $raiz)"
+            exit 1
+          }
+          & "$raiz\bin\flutter.bat" --version
+          "FLUTTER_DIR=$raiz" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "FLUTTER_BIN=$raiz\bin\flutter.bat" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Force arm64 Dart SDK + engine
         # The x64 SDK subosito installs bundles an x64 Dart with a matching engine-dart-sdk.stamp,
@@ -220,10 +244,10 @@ jobs:
           # Usa o caminho devolvido pela action em vez do PATH e de um caminho fixo
           # do hostedtoolcache: a v2.12.0 nem sempre exporta o PATH nas imagens
           # novas do runner, e o layout do cache ja mudou de lugar antes.
-          $flutterRoot = "${{ steps.flutter.outputs['CACHE-PATH'] }}"
+          $flutterRoot = $env:FLUTTER_DIR
           Write-Host "Flutter root: $flutterRoot"
-          & "$flutterRoot\bin\flutter.bat" doctor -v
-          & "$flutterRoot\bin\flutter.bat" precache --windows
+          & $env:FLUTTER_BIN doctor -v
+          & $env:FLUTTER_BIN precache --windows
           Invoke-WebRequest -Uri https://github.com/rustdesk/engine/releases/download/main/windows-x64-release.zip -OutFile windows-x64-release.zip
           Expand-Archive -Path windows-x64-release.zip -DestinationPath windows-x64-release
           $destino = "$flutterRoot\bin\cache\artifacts\engine\windows-x64-release"
@@ -236,7 +260,7 @@ jobs:
         if: ${{ matrix.job.arch == 'x86_64' }}
         run: |
           # Mesmo motivo do passo acima: nao depender de `which flutter`.
-          $flutterRoot = "${{ steps.flutter.outputs['CACHE-PATH'] }}"
+          $flutterRoot = $env:FLUTTER_DIR
           Copy-Item .github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff $flutterRoot
           Push-Location $flutterRoot
           if ("3.24.5" -eq "${{ env.FLUTTER_VERSION }}") {
