@@ -396,6 +396,33 @@ jobs:
           name: ${{ matrix.job.arch == 'aarch64' && 'topmostwindow-artifacts-ARM64' || 'topmostwindow-artifacts-x64' }}
           path: "./rustdesk"
 
+      # O build gera rustdesk.exe, mas APP_NAME e "AtomicDesk". is_installed()
+      # procura <APP_NAME>.exe no diretorio de instalacao, entao com nomes
+      # diferentes a instalacao termina sem erro e mesmo assim o app se considera
+      # nao instalado: atalhos apontam para um exe inexistente, o servico nao e
+      # registrado, --option recusa, e o coletor nunca inicia (o gate dele e
+      # is_installed() && is_server()). Renomear aqui faz dist, atalhos, servico
+      # e MSI concordarem sobre um unico nome.
+      - name: Renomear binario para AtomicDesk.exe
+        if: env.UPLOAD_ARTIFACT == 'true'
+        shell: bash
+        run: |
+          mv ./rustdesk/rustdesk.exe ./rustdesk/AtomicDesk.exe
+          ls -l ./rustdesk/AtomicDesk.exe
+          # Modelo do arquivo por unidade, para o tecnico nao ter que lembrar o
+          # formato. Vai como .exemplo: o coletor so le "atomicbio.conf".
+          cat > ./rustdesk/atomicbio.conf.exemplo <<'CONF'
+          # AtomicDesk - configuracao desta unidade.
+          # Renomeie para atomicbio.conf e deixe nesta mesma pasta.
+          # Vale mais que a opcao gravada na maquina e que o padrao do build.
+          atomicbio-url=http://SERVIDOR:PORTA/atomicdesk/publico/heartbeat
+          atomicbio-token=adk_token_desta_unidade
+          # Minutos entre envios (1 a 60). Opcional, padrao 5.
+          #atomicbio-intervalo=5
+          CONF
+          sed -i 's/^          //' ./rustdesk/atomicbio.conf.exemplo
+          cat ./rustdesk/atomicbio.conf.exemplo
+
       - name: Upload unsigned
         if: env.UPLOAD_ARTIFACT == 'true'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -414,7 +441,7 @@ jobs:
         if: env.UPLOAD_ARTIFACT == 'true' && env.PUBLISH_UPDATE_METADATA == 'true'
         shell: powershell
         run: |
-          $reportedVersion = (& ".\rustdesk\rustdesk.exe" --version | Out-String).Trim()
+          $reportedVersion = (& ".\rustdesk\AtomicDesk.exe" --version | Out-String).Trim()
           if ($LASTEXITCODE -ne 0) {
             throw "rustdesk --version exited with $LASTEXITCODE"
           }
@@ -429,7 +456,7 @@ jobs:
           sed -i '/dpiAware/d' res/manifest.xml
           pushd ./libs/portable
           pip3 install -r requirements.txt
-          python3 ./generate.py -f ../../rustdesk/ -o . -e ../../rustdesk/rustdesk.exe
+          python3 ./generate.py -f ../../rustdesk/ -o . -e ../../rustdesk/AtomicDesk.exe
           popd
           mkdir -p ./SignOutput
           mv ./target/release/rustdesk-portable-packer.exe ./SignOutput/rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}.exe
@@ -450,7 +477,7 @@ jobs:
         if: env.UPLOAD_ARTIFACT == 'true'
         run: |
           pushd ./res/msi
-          python preprocess.py --arp -d ../../rustdesk
+          python preprocess.py --arp -d ../../rustdesk --app-name AtomicDesk
           nuget restore msi.sln
           $msiPlatform = if ('${{ matrix.job.arch }}' -eq 'aarch64') { 'ARM64' } else { 'x64' }
           msbuild msi.sln -p:Configuration=Release -p:Platform=$msiPlatform /p:TargetVersion=Windows10
@@ -480,7 +507,7 @@ jobs:
         run: |
           git checkout -- res/msi
           cp -r ./rustdesk ./rustdesk-msi-template
-          mv ./rustdesk-msi-template/rustdesk.exe ./rustdesk-msi-template/RDAPPNAM.exe
+          mv ./rustdesk-msi-template/AtomicDesk.exe ./rustdesk-msi-template/RDAPPNAM.exe
           Set-Content -Path ./rustdesk-msi-template/custom.txt -Value 'placeholder' -NoNewline
           $assets = './rustdesk-msi-template/data/flutter_assets/assets'
           New-Item -ItemType Directory -Force -Path $assets | Out-Null
@@ -505,6 +532,27 @@ jobs:
         with:
           name: rustdesk-unsigned-msi-template-${{ matrix.job.arch }}
           path: ./msi-template
+
+      # Os dois passos abaixo sobem os instaladores SEM assinatura. Os uploads
+      # originais exigem PUBLISH_UPDATE_METADATA e o servico de assinatura do
+      # RustDesk (SIGN_BASE_URL), que nao temos: sem eles o .exe e o .msi eram
+      # construidos e descartados junto com o runner. O Windows vai mostrar
+      # aviso do SmartScreen ao instalar - esperado, binario sem assinatura.
+      - name: Upload instalador AtomicDesk (exe)
+        if: env.UPLOAD_ARTIFACT == 'true'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: atomicdesk-instalador-exe-${{ matrix.job.arch }}
+          path: ./SignOutput/rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}.exe
+          if-no-files-found: error
+
+      - name: Upload instalador AtomicDesk (msi)
+        if: env.UPLOAD_ARTIFACT == 'true'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: atomicdesk-instalador-msi-${{ matrix.job.arch }}
+          path: ./SignOutput/rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}.msi
+          if-no-files-found: error
 
       - name: Sign rustdesk self-extracted file
         if: env.UPLOAD_ARTIFACT == 'true' && env.SIGN_BASE_URL != '-2'

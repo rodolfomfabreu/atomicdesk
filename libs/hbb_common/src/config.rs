@@ -105,6 +105,22 @@ pub fn apply_atomicdesk_policy() {
         h.entry("salt".to_owned())
             .or_insert_with(|| PRESET_SALT.to_owned());
     }
+    // Servidor e chave tambem como hard settings, nao so em RENDEZVOUS_SERVERS.
+    // using_public_server() le a opcao "custom-rendezvous-server", e get_api_server()
+    // deriva dela: sem isso o cliente conecta no servidor certo mas se comporta como
+    // se estivesse na infraestrutura publica do RustDesk (inclusive apontando a API
+    // para la). Aditivo como o resto: um custom.txt futuro continua tendo prioridade.
+    {
+        let mut h = HARD_SETTINGS.write().unwrap();
+        if !ATOMICDESK_SERVER.is_empty() {
+            h.entry("custom-rendezvous-server".to_owned())
+                .or_insert_with(|| ATOMICDESK_SERVER.to_owned());
+        }
+        if !ATOMICDESK_KEY.is_empty() {
+            h.entry("key".to_owned())
+                .or_insert_with(|| ATOMICDESK_KEY.to_owned());
+        }
+    }
     // Travas de interface (suporte-only): oculta telas de servidor/seguranca e
     // impede a troca da senha permanente na maquina controlada.
     {

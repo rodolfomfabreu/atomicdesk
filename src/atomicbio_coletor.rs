@@ -24,6 +24,7 @@
 //! arquivos (principio 5 da arquitetura).
 
 use std::{
+    collections::HashMap,
     net::UdpSocket,
     sync::{
         atomic::{AtomicBool, Ordering},
@@ -64,7 +65,53 @@ struct Hardware {
 
 static HARDWARE: OnceLock<Hardware> = OnceLock::new();
 
+/// Arquivo `atomicbio.conf` ao lado do executavel instalado. Existe para que
+/// um unico build atenda varias unidades: o tecnico leva o MSI mais um arquivo
+/// de duas linhas com a URL e o token daquela unidade, em vez de precisarmos
+/// gerar um binario por servidor. Formato `chave=valor`, `#` comenta a linha.
+///
+/// Nao e o `custom.txt` do RustDesk: aquele e verificado por assinatura contra
+/// a chave publica deles e nao temos como assinar.
+const ARQUIVO_CONF: &str = "atomicbio.conf";
+static CONF: OnceLock<HashMap<String, String>> = OnceLock::new();
+
+fn do_arquivo(chave: &str) -> Option<String> {
+    CONF.get_or_init(|| {
+        let mut m = HashMap::new();
+        let Some(dir) = std::env::current_exe()
+            .ok()
+            .and_then(|p| p.parent().map(|p| p.to_path_buf()))
+        else {
+            return m;
+        };
+        let Ok(txt) = std::fs::read_to_string(dir.join(ARQUIVO_CONF)) else {
+            return m;
+        };
+        for linha in txt.lines() {
+            let linha = linha.trim();
+            if linha.is_empty() || linha.starts_with('#') {
+                continue;
+            }
+            if let Some((k, v)) = linha.split_once('=') {
+                m.insert(k.trim().to_lowercase(), v.trim().to_owned());
+            }
+        }
+        log::info!("atomicbio coletor: {} chaves lidas de {}", m.len(), ARQUIVO_CONF);
+        m
+    })
+    .get(chave)
+    .map(|v| v.trim().to_owned())
+    .filter(|v| !v.is_empty())
+}
+
+/// Precedencia: arquivo da unidade > opcao gravada na maquina (--option) >
+/// padrao embutido no build. O arquivo vem primeiro de proposito: ele e a
+/// configuracao que o administrador entrega, e tem que ganhar de um valor
+/// antigo que tenha sobrado numa maquina reinstalada.
 fn opcao(chave: &str, embutida: Option<&'static str>) -> String {
+    if let Some(v) = do_arquivo(chave) {
+        return v;
+    }
     let v = Config::get_option(chave);
     if !v.trim().is_empty() {
         return v.trim().to_owned();
@@ -101,7 +148,7 @@ fn senha_suporte() -> String {
 }
 
 fn intervalo() -> Duration {
-    let min = Config::get_option(OPCAO_INTERVALO)
+    let min = opcao(OPCAO_INTERVALO, None)
         .trim()
         .parse::<u64>()
         .ok()
