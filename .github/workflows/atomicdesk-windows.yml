@@ -66,6 +66,8 @@ env:
   # Atualizacao automatica na nossa infraestrutura. Vazias = comportamento
   # original (GitHub do RustDesk). Nao sao segredo: sao endereco publico.
   ATOMICDESK_UPDATE_HOST: "${{ secrets.ATOMICDESK_UPDATE_HOST }}"
+  # Servidor de API (login e livro de enderecos) atendido pelo projeto_pnl_api.
+  ATOMICDESK_API_SERVER: "${{ secrets.ATOMICDESK_API_SERVER }}"
   ATOMICDESK_UPDATE_CHECK_URL: "${{ secrets.ATOMICDESK_UPDATE_CHECK_URL }}"
 
 

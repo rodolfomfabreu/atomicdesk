@@ -120,6 +120,14 @@ pub fn apply_atomicdesk_policy() {
             h.entry("key".to_owned())
                 .or_insert_with(|| ATOMICDESK_KEY.to_owned());
         }
+        // Servidor de API (login e livro de enderecos), atendido pelo
+        // projeto_pnl_api. Sem isto o cliente deriva o endereco do rendezvous
+        // tirando 2 da porta (21114), que e a porta do RustDesk Server Pro e
+        // nao existe na instalacao de codigo aberto - o login falharia sempre.
+        if !ATOMICDESK_API_SERVER_.is_empty() {
+            h.entry("api-server".to_owned())
+                .or_insert_with(|| ATOMICDESK_API_SERVER_.to_owned());
+        }
     }
     // Travas de interface (suporte-only): oculta telas de servidor/seguranca e
     // impede a troca da senha permanente na maquina controlada.
@@ -227,6 +235,11 @@ pub const RS_PUB_KEY: &str = ATOMICDESK_KEY;
 // O host e checado contra esta constante no parser da URL de release, entao
 // um servidor comprometido nao consegue redirecionar o download para outro
 // dominio: continua valendo https, sem porta explicita, sem credenciais.
+const ATOMICDESK_API_SERVER_: &str = match option_env!("ATOMICDESK_API_SERVER") {
+    Some(s) => s,
+    None => "",
+};
+
 const ATOMICDESK_UPDATE_HOST_: &str = match option_env!("ATOMICDESK_UPDATE_HOST") {
     Some(s) => s,
     None => "",
