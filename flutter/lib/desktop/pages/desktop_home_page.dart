@@ -274,8 +274,13 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                           border: InputBorder.none,
                           contentPadding: EdgeInsets.only(top: 10, bottom: 10),
                         ),
-                        style: TextStyle(
-                          fontSize: 22,
+                        // Outfit, como os numeros grandes dos totens. O
+                        // espacamento ajuda a ler o ID em tres blocos.
+                        style: const TextStyle(
+                          fontFamily: 'Outfit',
+                          fontSize: 23,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.8,
                         ),
                       ).workaroundFreezeLinuxMint(),
                     ),
