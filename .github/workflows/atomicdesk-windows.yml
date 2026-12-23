@@ -487,7 +487,7 @@ jobs:
           python3 ./generate.py -f ../../rustdesk/ -o . -e ../../rustdesk/AtomicDesk.exe
           popd
           mkdir -p ./SignOutput
-          mv ./target/release/rustdesk-portable-packer.exe ./SignOutput/rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}.exe
+          mv ./target/release/rustdesk-portable-packer.exe ./SignOutput/AtomicDesk-${{ env.VERSION }}-${{ matrix.job.arch }}.exe
 
       - name: Add MSBuild to PATH
         uses: microsoft/setup-msbuild@6fb02220983dee41ce7ae257b6f4d8f9bf5ed4ce # v2
@@ -510,8 +510,8 @@ jobs:
           $msiPlatform = if ('${{ matrix.job.arch }}' -eq 'aarch64') { 'ARM64' } else { 'x64' }
           msbuild msi.sln -p:Configuration=Release -p:Platform=$msiPlatform /p:TargetVersion=Windows10
           $msi = Get-ChildItem ./Package/bin/*/Release/en-us/Package.msi | Select-Object -First 1
-          mv $msi.FullName ../../SignOutput/rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}.msi
-          sha256sum ../../SignOutput/rustdesk-*.msi
+          mv $msi.FullName ../../SignOutput/AtomicDesk-${{ env.VERSION }}-${{ matrix.job.arch }}.msi
+          sha256sum ../../SignOutput/AtomicDesk-*.msi
 
       # Gera o rustdesk-update.json e a assinatura .sig. O cliente so aceita
       # atualizacao assinada pela nossa chave (TRUSTED_UPDATE_KEYS no
@@ -531,8 +531,8 @@ jobs:
             exit 1
           fi
           python -m pip install --only-binary=:all: --require-hashes -r res/update/update_metadata_requirements.txt
-          MSI="./SignOutput/rustdesk-${VERSION}-${{ matrix.job.arch }}.msi"
-          EXE="./SignOutput/rustdesk-${VERSION}-${{ matrix.job.arch }}.exe"
+          MSI="./SignOutput/AtomicDesk-${VERSION}-${{ matrix.job.arch }}.msi"
+          EXE="./SignOutput/AtomicDesk-${VERSION}-${{ matrix.job.arch }}.exe"
           python res/update/generate_update_metadata.py sign \
             --artifact windows x86_64 msi "$MSI" \
             --artifact windows x86_64 exe "$EXE" \
@@ -561,8 +561,8 @@ jobs:
         with:
           name: atomicdesk-vps-${{ inputs.upload-tag }}-${{ matrix.job.arch }}
           path: |
-            ./SignOutput/rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}.msi
-            ./SignOutput/rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}.exe
+            ./SignOutput/AtomicDesk-${{ env.VERSION }}-${{ matrix.job.arch }}.msi
+            ./SignOutput/AtomicDesk-${{ env.VERSION }}-${{ matrix.job.arch }}.exe
             ./SignOutput/rustdesk-update.json
             ./SignOutput/rustdesk-update.json.sig
           if-no-files-found: error
@@ -625,7 +625,7 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: atomicdesk-instalador-exe-${{ matrix.job.arch }}
-          path: ./SignOutput/rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}.exe
+          path: ./SignOutput/AtomicDesk-${{ env.VERSION }}-${{ matrix.job.arch }}.exe
           if-no-files-found: error
 
       - name: Upload instalador AtomicDesk (msi)
@@ -633,7 +633,7 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: atomicdesk-instalador-msi-${{ matrix.job.arch }}
-          path: ./SignOutput/rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}.msi
+          path: ./SignOutput/AtomicDesk-${{ env.VERSION }}-${{ matrix.job.arch }}.msi
           if-no-files-found: error
 
       - name: Sign rustdesk self-extracted file
@@ -647,7 +647,7 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: windows-flutter-${{ matrix.job.arch }}-exe
-          path: ./SignOutput/rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}.exe
+          path: ./SignOutput/AtomicDesk-${{ env.VERSION }}-${{ matrix.job.arch }}.exe
           if-no-files-found: error
 
       - name: Upload signed Windows Flutter MSI
@@ -655,7 +655,7 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: windows-flutter-${{ matrix.job.arch }}-msi
-          path: ./SignOutput/rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}.msi
+          path: ./SignOutput/AtomicDesk-${{ env.VERSION }}-${{ matrix.job.arch }}.msi
           if-no-files-found: error
 
       - name: Publish Release
@@ -665,7 +665,7 @@ jobs:
           prerelease: true
           tag_name: ${{ env.TAG_NAME }}
           files: |
-            ./SignOutput/rustdesk-*.msi
-            ./SignOutput/rustdesk-*.exe
+            ./SignOutput/AtomicDesk-*.msi
+            ./SignOutput/AtomicDesk-*.exe
 
   # The fallback for the flutter version, we use Sciter for 32bit Windows.
