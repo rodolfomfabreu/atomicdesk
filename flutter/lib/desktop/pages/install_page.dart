@@ -80,6 +80,17 @@ class _InstallPageBodyState extends State<_InstallPageBody>
     padding: EdgeInsets.symmetric(vertical: 15, horizontal: 12),
   );
 
+  // O botao principal usava o estilo acima, de botao vazado, e ficava mais
+  // apagado que "Executar sem instalar" - a acao que a maioria quer era a
+  // menos visivel da tela.
+  final estiloPrincipal = ElevatedButton.styleFrom(
+    textStyle: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+    padding: EdgeInsets.symmetric(vertical: 15, horizontal: 16),
+    backgroundColor: MyTheme.button,
+    foregroundColor: Colors.white,
+    elevation: 0,
+  );
+
   _InstallPageBodyState() {
     controller = TextEditingController(text: bind.installInstallPath());
     final installOptions = jsonDecode(bind.installInstallOptions());
@@ -204,11 +215,11 @@ class _InstallPageBodyState extends State<_InstallPageBody>
               Container(
                   padding: EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: isDarkTheme
-                        ? Color.fromARGB(135, 87, 87, 90)
-                        : Colors.grey[100],
+                    // Cinza fixo nao acompanhava o tema: no escuro a caixa
+                    // ficava lavada e o texto quase ilegivel.
+                    color: Theme.of(context).cardColor,
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.grey),
+                    border: Border.all(color: Theme.of(context).dividerColor),
                   ),
                   child: Row(
                     children: [
@@ -217,8 +228,12 @@ class _InstallPageBodyState extends State<_InstallPageBody>
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(translate('agreement_tip'))
-                              .marginOnly(bottom: em),
+                          Text(
+                            translate('agreement_tip'),
+                            style: TextStyle(
+                              color: Theme.of(context).textTheme.bodyMedium?.color,
+                            ),
+                          ).marginOnly(bottom: em),
                         ],
                       )
                     ],
@@ -246,7 +261,7 @@ class _InstallPageBodyState extends State<_InstallPageBody>
                       icon: Icon(Icons.done_rounded, size: 16),
                       label: Text(translate('Accept and Install')),
                       onPressed: btnEnabled.value ? install : null,
-                      style: buttonStyle,
+                      style: estiloPrincipal,
                     ),
                   ),
                   Offstage(

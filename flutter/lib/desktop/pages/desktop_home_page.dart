@@ -113,6 +113,27 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                 ),
               ),
             ),
+          // Versao a vista: quem da suporte nao precisa abrir Configuracoes
+          // para saber o que a maquina roda, e uma atualizacao automatica se
+          // confirma olhando a tela em vez de lendo log.
+          FutureBuilder<String>(
+            future: bind.mainGetVersion(),
+            builder: (ctx, snap) {
+              final v = snap.data ?? '';
+              if (v.isEmpty) return const SizedBox(height: 0);
+              return Padding(
+                padding: const EdgeInsets.only(top: 3),
+                child: Text(
+                  'v$v',
+                  style: const TextStyle(
+                    color: Color(0xFF6B7280),
+                    fontSize: 10,
+                    letterSpacing: 0.3,
+                  ),
+                ),
+              );
+            },
+          ),
         ],
       ),
     );
