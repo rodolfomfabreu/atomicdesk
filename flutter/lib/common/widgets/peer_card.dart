@@ -2,6 +2,7 @@ import 'package:bot_toast/bot_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common/widgets/dialog.dart';
+import 'package:flutter_hbb/common/widgets/atomicdesk_maquina_info.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/models/peer_tab_model.dart';
 import 'package:flutter_hbb/models/state_model.dart';
@@ -698,6 +699,21 @@ abstract class BasePeerCard extends StatelessWidget {
     );
   }
 
+  /// Informacoes da maquina, vindas do atomicbio. So aparece com servidor de
+  /// API configurado: sem ele nao ha de onde buscar.
+  @protected
+  MenuEntryBase<String> _infoMaquinaAction(String id) {
+    return MenuEntryButton<String>(
+      childBuilder: (TextStyle? style) => Text(
+        translate('Machine information'),
+        style: style,
+      ),
+      proc: () => mostrarInfoMaquina(id),
+      padding: menuPadding,
+      dismissOnClicked: true,
+    );
+  }
+
   Future<MenuEntryBase<String>> _openNewConnInAction(
       String id, String label, String key) async {
     return MenuEntrySwitch<String>(
@@ -1174,6 +1190,7 @@ class AddressBookPeerCard extends BasePeerCard {
     if (isWindows) {
       menuItems.add(_createShortCutAction(peer.id));
     }
+    menuItems.add(_infoMaquinaAction(peer.id));
     if (gFFI.abModel.current.canWrite()) {
       menuItems.add(MenuEntryDivider());
       if (isMobile || isDesktop || isWebDesktop) {
