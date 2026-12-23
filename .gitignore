@@ -60,3 +60,13 @@ flutter/web/
 /third_party/libdrmtap/
 # Local git worktrees
 .worktrees/
+
+# As regras *png/*svg/*jpg acima vem do upstream e sao amplas demais: estavam
+# deixando a logo e os icones da marca de fora do repositorio. O build roda no
+# GitHub, que nao tem a maquina de ninguem - se o arquivo nao esta versionado,
+# ele simplesmente nao existe la, e a interface cai no texto de reserva.
+!flutter/assets/*.png
+!flutter/assets/*.svg
+!res/*.png
+!res/*.ico
+!res/*.svg
