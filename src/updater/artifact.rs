@@ -114,7 +114,7 @@ pub(super) fn verified_update_artifact_from_release_page_url(
             hbb_common::config::UPDATE_HOST
         )
     };
-    let metadata_url = format!("{expected_artifact_url_prefix}rustdesk-update.json");
+    let metadata_url = format!("{expected_artifact_url_prefix}atomicdesk-update.json");
     let signature_url = format!("{metadata_url}.sig");
     let metadata_bytes = fetch_update_sidecar_bytes(&metadata_url)?;
     let signature_bytes = fetch_update_sidecar_bytes(&signature_url)?;

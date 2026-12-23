@@ -513,7 +513,7 @@ jobs:
           mv $msi.FullName ../../SignOutput/AtomicDesk-${{ env.VERSION }}-${{ matrix.job.arch }}.msi
           sha256sum ../../SignOutput/AtomicDesk-*.msi
 
-      # Gera o rustdesk-update.json e a assinatura .sig. O cliente so aceita
+      # Gera o atomicdesk-update.json e a assinatura .sig. O cliente so aceita
       # atualizacao assinada pela nossa chave (TRUSTED_UPDATE_KEYS no
       # update_metadata.rs), e o job validate-update-metadata-keys ja conferiu
       # que a semente do secret casa com a chave embutida no binario.
@@ -541,17 +541,23 @@ jobs:
             --package-id rustdesk \
             --release-base-url "https://${UPDATE_HOST}/releases/download" \
             --published-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-            --metadata-out ./SignOutput/rustdesk-update.json \
-            --signature-out ./SignOutput/rustdesk-update.json.sig
+            --metadata-out ./SignOutput/atomicdesk-update.json \
+            --signature-out ./SignOutput/atomicdesk-update.json.sig
           python res/update/generate_update_metadata.py verify \
-            --metadata ./SignOutput/rustdesk-update.json \
-            --signature ./SignOutput/rustdesk-update.json.sig \
+            --metadata ./SignOutput/atomicdesk-update.json \
+            --signature ./SignOutput/atomicdesk-update.json.sig \
             --artifact "$MSI" --artifact "$EXE" \
             --version "${VERSION}" \
             --release-id "${TAG_NAME}" \
             --package-id rustdesk \
             --release-base-url "https://${UPDATE_HOST}/releases/download"
-          echo "--- rustdesk-update.json ---"; cat ./SignOutput/rustdesk-update.json
+          echo "--- atomicdesk-update.json ---"; cat ./SignOutput/atomicdesk-update.json
+          # Compatibilidade: clientes anteriores a esta mudanca procuram
+          # rustdesk-update.json. A assinatura e sobre o conteudo, nao sobre o
+          # nome, entao a mesma serve para os dois. Pode sair quando nao houver
+          # mais nenhuma maquina em versao anterior a 1.5.2.
+          cp ./SignOutput/atomicdesk-update.json ./SignOutput/rustdesk-update.json
+          cp ./SignOutput/atomicdesk-update.json.sig ./SignOutput/rustdesk-update.json.sig
 
       # Tudo o que precisa ir para o VPS, num pacote so: copie o conteudo para
       # <raiz do site>/releases/download/<tag>/ e a atualizacao automatica funciona.
@@ -563,6 +569,8 @@ jobs:
           path: |
             ./SignOutput/AtomicDesk-${{ env.VERSION }}-${{ matrix.job.arch }}.msi
             ./SignOutput/AtomicDesk-${{ env.VERSION }}-${{ matrix.job.arch }}.exe
+            ./SignOutput/atomicdesk-update.json
+            ./SignOutput/atomicdesk-update.json.sig
             ./SignOutput/rustdesk-update.json
             ./SignOutput/rustdesk-update.json.sig
           if-no-files-found: error
