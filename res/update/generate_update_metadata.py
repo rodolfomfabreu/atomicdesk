@@ -24,7 +24,7 @@ from update_metadata_policy import (
 APP_NAME = "rustdesk"
 SCHEMA_VERSION = 1
 SIGNATURE_ALGORITHM = "ed25519"
-SIGNATURE_CONTEXT = b"RustDesk update metadata v1\n"
+SIGNATURE_CONTEXT = b"AtomicDesk update metadata v1\n"
 KEY_ID = "2026-ed25519-main"
 SEED_ENV = "RUSTDESK_UPDATE_ED25519_SEED"
 PUBLIC_KEY_ENV = "RUSTDESK_UPDATE_ED25519_PUBLIC_KEY"
@@ -256,6 +256,25 @@ def command_check_key(args):
         fail(f"invalid embedded update public key: {error}")
     if embedded_key != configured_key:
         fail(f"embedded update public key does not match {PUBLIC_KEY_ENV}")
+
+    # A assinatura cobre SIGNATURE_CONTEXT + metadado. Se o contexto daqui e o do
+    # cliente divergirem, tudo o mais passa - a chave bate, o `verify` deste script
+    # bate - e so a maquina do usuario recusa, com "invalid update metadata
+    # signature". Foi o que aconteceu quando o Rust foi renomeado para AtomicDesk e
+    # este arquivo ficou em RustDesk. Comparar aqui faz o build falhar em vez do cliente.
+    contexto = re.search(
+        r'UPDATE_METADATA_SIGNATURE_CONTEXT:\s*&\[u8\]\s*=\s*b"((?:[^"\\]|\\.)*)"',
+        source,
+    )
+    if not contexto:
+        fail("failed to find the update signature context in the Rust source")
+    contexto_rust = contexto.group(1).encode().decode("unicode_escape").encode()
+    if contexto_rust != SIGNATURE_CONTEXT:
+        fail(
+            "update signature context mismatch: "
+            f"this signer uses {SIGNATURE_CONTEXT!r} "
+            f"but the client verifies {contexto_rust!r}"
+        )
 
 
 def build_parser():

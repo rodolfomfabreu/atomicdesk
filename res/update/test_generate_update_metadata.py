@@ -123,11 +123,15 @@ class GenerateUpdateMetadataTest(unittest.TestCase):
             public_key=public_key or self.public_key,
         )
 
-    def rust_source(self, public_key=None):
+    def rust_source(self, public_key=None, context=None):
         key_bytes = base64.b64decode(public_key or self.public_key)
+        contexto = context or "AtomicDesk update metadata v1\\n"
         source = self.root / "update_metadata.rs"
         source.write_text(
-            'TrustedUpdateKey { key_id: "2026-ed25519-main", public_key: ['
+            "const UPDATE_METADATA_SIGNATURE_CONTEXT: &[u8] = b\""
+            + contexto
+            + '";\n'
+            + 'TrustedUpdateKey { key_id: "2026-ed25519-main", public_key: ['
             + ",".join(str(byte) for byte in key_bytes)
             + "] }",
             encoding="utf-8",
@@ -244,6 +248,22 @@ class GenerateUpdateMetadataTest(unittest.TestCase):
             public_key=self.public_key,
         )
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_check_key_rejects_mismatched_signature_context(self):
+        # O assinador e o cliente precisam assinar a mesma mensagem. Quando so um
+        # dos lados foi renomeado, a chave continua batendo e o `verify` deste
+        # script tambem - a recusa aparece so na maquina do usuario. Este teste
+        # existe para que isso reprove aqui.
+        source = self.rust_source(context="RustDesk update metadata v1\\n")
+        result = self.run_script(
+            "check-key",
+            "--rust-source",
+            str(source),
+            seed=self.seed,
+            public_key=self.public_key,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("context mismatch", result.stderr)
 
     def test_check_key_rejects_invalid_or_mismatched_seed(self):
         source = self.rust_source()
