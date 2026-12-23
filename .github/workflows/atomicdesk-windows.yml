@@ -459,17 +459,12 @@ jobs:
           mv ./rustdesk/rustdesk.exe ./rustdesk/AtomicDesk.exe
           ls -l ./rustdesk/AtomicDesk.exe
           # Modelo do arquivo por unidade, para o tecnico nao ter que lembrar o
-          # formato. Vai como .exemplo: o coletor so le "atomicbio.conf".
-          cat > ./rustdesk/atomicbio.conf.exemplo <<'CONF'
-          # AtomicDesk - configuracao desta unidade.
-          # Renomeie para atomicbio.conf e deixe nesta mesma pasta.
-          # Vale mais que a opcao gravada na maquina e que o padrao do build.
-          atomicbio-url=http://SERVIDOR:PORTA/atomicdesk/publico/heartbeat
-          atomicbio-token=adk_token_desta_unidade
-          # Minutos entre envios (1 a 60). Opcional, padrao 5.
-          #atomicbio-intervalo=5
-          CONF
-          cat ./rustdesk/atomicbio.conf.exemplo
+          # formato. Vem do atomicdesk.conf da raiz do repositorio, para existir
+          # uma fonte unica: o que o tecnico recebe e o que esta versionado.
+          # Vai como .exemplo porque o coletor le "atomicdesk.conf" - assim ele
+          # nao passa a valer sozinho ao lado do executavel.
+          cp atomicdesk.conf ./rustdesk/atomicdesk.conf.exemplo
+          cat ./rustdesk/atomicdesk.conf.exemplo
 
       - name: Upload unsigned
         if: env.UPLOAD_ARTIFACT == 'true'

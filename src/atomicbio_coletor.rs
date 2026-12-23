@@ -71,7 +71,10 @@ static HARDWARE: OnceLock<Hardware> = OnceLock::new();
 ///
 /// Nao e o `custom.txt` do RustDesk: aquele e verificado por assinatura contra
 /// a chave publica deles e nao temos como assinar.
-const ARQUIVO_CONF: &str = "atomicbio.conf";
+// O nome do produto e AtomicDesk, entao o arquivo por unidade e
+// "atomicdesk.conf". "atomicbio.conf" continua sendo lido depois dele, porque
+// e o nome que saiu nas primeiras builds com esse recurso.
+const ARQUIVOS_CONF: [&str; 2] = ["atomicdesk.conf", "atomicbio.conf"];
 
 /// Lido a cada consulta, de proposito: o tecnico instala o MSI e so depois
 /// copia o arquivo, entao cache de leitura unica guardaria "vazio" e exigiria
@@ -80,7 +83,9 @@ const ARQUIVO_CONF: &str = "atomicbio.conf";
 fn do_arquivo(chave: &str) -> Option<String> {
     let exe = std::env::current_exe().ok()?;
     let dir = exe.parent()?;
-    let txt = std::fs::read_to_string(dir.join(ARQUIVO_CONF)).ok()?;
+    let txt = ARQUIVOS_CONF
+        .iter()
+        .find_map(|nome| std::fs::read_to_string(dir.join(nome)).ok())?;
     for linha in txt.lines() {
         let linha = linha.trim();
         if linha.is_empty() || linha.starts_with('#') {
@@ -89,7 +94,16 @@ fn do_arquivo(chave: &str) -> Option<String> {
         let Some((k, v)) = linha.split_once('=') else {
             continue;
         };
-        if k.trim().eq_ignore_ascii_case(chave) {
+        // As opcoes gravadas na maquina continuam com o prefixo "atomicbio-",
+        // que e o nome interno; no arquivo aceitamos tambem "atomicdesk-", que
+        // e como o produto se chama e o que o modelo da raiz usa.
+        let k = k.trim();
+        let alternativa = chave.strip_prefix("atomicbio-").map(|r| format!("atomicdesk-{r}"));
+        let bate = k.eq_ignore_ascii_case(chave)
+            || alternativa
+                .as_deref()
+                .is_some_and(|a| k.eq_ignore_ascii_case(a));
+        if bate {
             let v = v.trim();
             if !v.is_empty() {
                 return Some(v.to_owned());
