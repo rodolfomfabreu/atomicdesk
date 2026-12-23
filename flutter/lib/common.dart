@@ -424,7 +424,7 @@ class MyTheme {
     scrollbarTheme: scrollbarTheme,
     inputDecorationTheme: isDesktop
         ? InputDecorationTheme(
-            fillColor: grayBg,
+            fillColor: Color(0xFF1B3050),
             filled: true,
             isDense: true,
             border: OutlineInputBorder(
@@ -439,7 +439,7 @@ class MyTheme {
         bodyMedium:
             TextStyle(fontSize: 14, color: Color(0xFFE1E1E6), height: 1.25),
         labelLarge: TextStyle(fontSize: 16.0, color: MyTheme.accent80)),
-    cardColor: grayBg,
+    cardColor: Color(0xFF17304C),
     hintColor: Color(0xFFAAAAAA),
     visualDensity: VisualDensity.adaptivePlatformDensity,
     tabBarTheme: const TabBarTheme(
@@ -469,7 +469,7 @@ class MyTheme {
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        backgroundColor: grayBg,
+        backgroundColor: Color(0xFF17304C),
         foregroundColor: Color(0xFFE1E1E6),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(8.0),
@@ -496,7 +496,7 @@ class MyTheme {
         )),
   ).copyWith(
     extensions: <ThemeExtension<dynamic>>[
-      ColorThemeExtension.light,
+      ColorThemeExtension.dark,
       TabbarTheme.light,
     ],
   );

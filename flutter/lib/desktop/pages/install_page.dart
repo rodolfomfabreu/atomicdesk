@@ -45,8 +45,10 @@ class _InstallPageState extends State<InstallPage> {
       resizeEdgeSize: stateGlobal.resizeEdgeSize.value,
       enableResizeEdges: windowManagerEnableResizeEdges,
       child: Container(
+        decoration:
+            BoxDecoration(gradient: MyTheme.gradienteDaMarca(context)),
         child: Scaffold(
-            backgroundColor: Theme.of(context).colorScheme.background,
+            backgroundColor: Colors.transparent,
             body: DesktopTab(controller: tabController)),
       ),
     );
@@ -162,6 +164,13 @@ class _InstallPageBodyState extends State<_InstallPageBody>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Image.asset(
+                'assets/logo_dark.png',
+                height: 26,
+                fit: BoxFit.contain,
+                alignment: Alignment.centerLeft,
+                errorBuilder: (ctx, error, stackTrace) => const SizedBox.shrink(),
+              ).marginOnly(bottom: 14),
               Text(translate('Installation'),
                   style: Theme.of(context).textTheme.headlineMedium),
               Row(
