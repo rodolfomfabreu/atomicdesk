@@ -92,8 +92,12 @@ class _DesktopTabPageState extends State<DesktopTabPage> {
   @override
   Widget build(BuildContext context) {
     final tabWidget = Container(
+        // Gradiente da marca atras da janela inteira - inclusive Configuracoes.
+        // Antes ele ficava so atras da tela inicial e o Scaffold pintava por
+        // cima com uma cor opaca, entao nao aparecia em lugar nenhum.
+        decoration: BoxDecoration(gradient: MyTheme.gradienteDaMarca(context)),
         child: Scaffold(
-            backgroundColor: Theme.of(context).colorScheme.background,
+            backgroundColor: Colors.transparent,
             body: DesktopTab(
               controller: tabController,
               tail: Offstage(

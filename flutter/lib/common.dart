@@ -263,6 +263,27 @@ class MyTheme {
   static const Color altsetupBg = Color(0xFF152433);
   static bool temaAltsetup(BuildContext context) =>
       Theme.of(context).scaffoldBackgroundColor == altsetupBg;
+
+  // Fundo da marca, usado atras da janela inteira. Dois temas, ambos escuros,
+  // com as cores amostradas das nossas proprias telas: "claro" e o painel
+  // Altsetup (diagonal azul -> verde) e "escuro" e o totem AtomicBio Digital
+  // (quase preto com brilho vindo de cima).
+  static Gradient gradienteDaMarca(BuildContext context) {
+    if (temaAltsetup(context)) {
+      return const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0xFF284B84), Color(0xFF152433), Color(0xFF105D4F)],
+        stops: [0.0, 0.52, 1.0],
+      );
+    }
+    return const RadialGradient(
+      center: Alignment(0.0, -0.8),
+      radius: 1.6,
+      colors: [Color(0xFF17213F), Color(0xFF0C1223), Color(0xFF07080E)],
+      stops: [0.0, 0.5, 1.0],
+    );
+  }
   static const Color canvasColor = Color(0xFF212121);
   static const Color border = Color(0xFFCCCCCC);
   static const Color idColor = Color(0xFF3B82F6);

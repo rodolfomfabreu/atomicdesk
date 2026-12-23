@@ -75,32 +75,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         block: _block,
         mask: true,
         use: canBeBlocked,
-        child: _comFundoDaMarca(context, child));
-  }
-
-  // Fundo da tela inicial. Dois temas, ambos escuros:
-  //   "claro"  = painel Altsetup, gradiente diagonal azul -> verde
-  //   "escuro" = totem AtomicBio Digital, quase preto com brilho no topo
-  // Cores amostradas das proprias telas.
-  Widget _comFundoDaMarca(BuildContext context, Widget child) {
-    final decoracao = MyTheme.temaAltsetup(context)
-        ? const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFF284B84), Color(0xFF152433), Color(0xFF105D4F)],
-              stops: [0.0, 0.52, 1.0],
-            ),
-          )
-        : const BoxDecoration(
-            gradient: RadialGradient(
-              center: Alignment(0.0, -0.85),
-              radius: 1.5,
-              colors: [Color(0xFF0A1125), Color(0xFF090E1B), Color(0xFF07080E)],
-              stops: [0.0, 0.55, 1.0],
-            ),
-          );
-    return Container(decoration: decoracao, child: child);
+        child: child);
   }
 
   Widget _buildBrandHeader(BuildContext context) {
