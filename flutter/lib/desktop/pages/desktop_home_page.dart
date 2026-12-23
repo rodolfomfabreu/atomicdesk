@@ -72,7 +72,75 @@ class _DesktopHomePageState extends State<DesktopHomePage>
 
   Widget _buildBlock({required Widget child}) {
     return buildRemoteBlock(
-        block: _block, mask: true, use: canBeBlocked, child: child);
+        block: _block,
+        mask: true,
+        use: canBeBlocked,
+        child: _comFundoDaMarca(context, child));
+  }
+
+  // Fundo da tela inicial. Dois temas, ambos escuros:
+  //   "claro"  = painel Altsetup, gradiente diagonal azul -> verde
+  //   "escuro" = totem AtomicBio Digital, quase preto com brilho no topo
+  // Cores amostradas das proprias telas.
+  Widget _comFundoDaMarca(BuildContext context, Widget child) {
+    final decoracao = MyTheme.temaAltsetup(context)
+        ? const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF284B84), Color(0xFF152433), Color(0xFF105D4F)],
+              stops: [0.0, 0.52, 1.0],
+            ),
+          )
+        : const BoxDecoration(
+            gradient: RadialGradient(
+              center: Alignment(0.0, -0.85),
+              radius: 1.5,
+              colors: [Color(0xFF0A1125), Color(0xFF090E1B), Color(0xFF07080E)],
+              stops: [0.0, 0.55, 1.0],
+            ),
+          );
+    return Container(decoration: decoracao, child: child);
+  }
+
+  Widget _buildBrandHeader(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      color: Colors.white.withOpacity(0.06),
+      padding: const EdgeInsets.fromLTRB(14, 18, 14, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Image.asset(
+            'assets/logo_dark.png',
+            height: 28,
+            fit: BoxFit.contain,
+            alignment: Alignment.centerLeft,
+            errorBuilder: (ctx, error, stackTrace) => const Text(
+              'AtomicDesk',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          if (bind.isCustomClient())
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Text(
+                translate('powered_by_me'),
+                style: const TextStyle(
+                  color: Color(0xFF9AA0A6),
+                  fontSize: 10,
+                  letterSpacing: 0.3,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   Widget buildLeftPane(BuildContext context) {
@@ -80,15 +148,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     final isOutgoingOnly = bind.isOutgoingOnly();
     final children = <Widget>[
       if (!isOutgoingOnly) buildPresetPasswordWarning(),
-      if (bind.isCustomClient())
-        Align(
-          alignment: Alignment.center,
-          child: loadPowered(context),
-        ),
-      Align(
-        alignment: Alignment.center,
-        child: loadLogo(),
-      ),
+      _buildBrandHeader(context),
       buildTip(context),
       if (!isOutgoingOnly) buildIDBoard(context),
       if (!isOutgoingOnly) buildPasswordBoard(context),
@@ -130,7 +190,9 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       value: gFFI.serverModel,
       child: Container(
         width: isIncomingOnly ? 280.0 : 200.0,
-        color: Theme.of(context).colorScheme.background,
+        // Translucida em vez de opaca: e o que faz o gradiente atravessar,
+        // como nos cartoes do painel do totem.
+        color: Colors.white.withOpacity(0.04),
         child: Stack(
           children: [
             Column(

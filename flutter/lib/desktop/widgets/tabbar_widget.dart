@@ -525,8 +525,15 @@ class _DesktopTabState extends State<DesktopTab>
         if (stateGlobal.showTabBar.isTrue &&
             !(kUseCompatibleUiMode && isHideSingleItem())) {
           final showBottomDivider = _showTabBarBottomDivider(tabType);
-          return SizedBox(
+          // Barra de titulo com cor propria (painel dos totens) em vez de
+          // transparente sobre o fundo: separa a faixa de janela do conteudo e
+          // acompanha o tema claro/escuro.
+          final corBarra = MyTheme.temaAltsetup(context)
+              ? const Color(0xFF17304C)
+              : const Color(0xFF0F162A);
+          return Container(
             height: _kTabBarHeight,
+            color: corBarra,
             child: Column(
               children: [
                 SizedBox(
