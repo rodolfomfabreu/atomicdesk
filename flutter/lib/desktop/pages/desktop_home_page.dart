@@ -216,10 +216,9 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   }
 
   buildRightPane(BuildContext context) {
-    return Container(
-      color: Theme.of(context).scaffoldBackgroundColor,
-      child: ConnectionPage(),
-    );
+    // Transparente: este painel ocupa quase toda a janela e, pintado com a cor
+    // do Scaffold, cobria o gradiente da marca por completo.
+    return ConnectionPage();
   }
 
   buildIDBoard(BuildContext context) {
