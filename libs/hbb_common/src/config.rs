@@ -135,6 +135,12 @@ pub fn apply_atomicdesk_policy() {
             // se atualiza sozinho. E politica de frota, nao preferencia de
             // quem usa a maquina.
             ("allow-auto-update", "Y"),
+            // Esconde o botao de parar o servico. Parar grava stop-service=Y,
+            // que persiste entre reinicios: qualquer pessoa na maquina
+            // desligava o suporte remoto em dois cliques e ficava inacessivel
+            // sem ninguem saber. O cartao reaparece se o servico ja estiver
+            // parado, para dar como religar.
+            ("hide-stop-service", "Y"),
         ] {
             b.entry(k.to_owned()).or_insert_with(|| v.to_owned());
         }
