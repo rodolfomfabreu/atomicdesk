@@ -75,10 +75,15 @@ fn make_tray() -> hbb_common::ResultType<()> {
         None
     };
     let open_i = MenuItem::new(translate("Open".to_owned()), true, None);
+    // Fechar: encerra a janela e a bandeja sem mexer no servico, que continua
+    // atendendo acesso remoto. A bandeja so volta quando alguem abrir o
+    // aplicativo de novo - o religamento fica em core_main, dentro de
+    // `args.is_empty()`, e nao e o servico que vigia.
+    let close_i = MenuItem::new(translate("Exit".to_owned()), true, None);
     if let Some(quit_i) = &quit_i {
-        tray_menu.append_items(&[&open_i, quit_i]).ok();
+        tray_menu.append_items(&[&open_i, &close_i, quit_i]).ok();
     } else {
-        tray_menu.append_items(&[&open_i]).ok();
+        tray_menu.append_items(&[&open_i, &close_i]).ok();
     }
     let tooltip = |count: usize| {
         if count == 0 {
@@ -218,9 +223,13 @@ fn make_tray() -> hbb_common::ResultType<()> {
                         .map(|t| t.set_visible(true));
                 } else if event.id == open_i.id() {
                     open_func();
+                } else if event.id == close_i.id() {
+                    *control_flow = ControlFlow::Exit;
                 }
             } else if event.id == open_i.id() {
                 open_func();
+            } else if event.id == close_i.id() {
+                *control_flow = ControlFlow::Exit;
             }
         }
 
