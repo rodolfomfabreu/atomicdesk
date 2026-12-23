@@ -117,6 +117,42 @@ fn do_arquivo(chave: &str) -> Option<String> {
 /// padrao embutido no build. O arquivo vem primeiro de proposito: ele e a
 /// configuracao que o administrador entrega, e tem que ganhar de um valor
 /// antigo que tenha sobrado numa maquina reinstalada.
+/// Desinstalacao protegida pela senha de suporte desta maquina.
+///
+/// O desinstalador do Windows chama o proprio executavel
+/// (`UninstallString = "<exe>" --uninstall`), entao a remocao pelo Painel de
+/// Controle e por "Aplicativos e recursos" passa por aqui. Quem souber a senha
+/// remove com `AtomicDesk.exe --uninstall <senha>`; a senha aparece no
+/// patrimonio da maquina, no atomicbio.
+///
+/// Limite conhecido, para nao dar falsa sensacao de protecao: administrador da
+/// maquina continua conseguindo remover por fora - parando o servico e
+/// apagando a pasta - e consegue ler esta senha no proprio arquivo de
+/// configuracao. Isto barra o usuario comum e a remocao acidental, nao um
+/// administrador decidido. Para isso so com driver de kernel e processo
+/// protegido, que exige registro como fornecedor de antivirus na Microsoft.
+///
+/// Maquina sem senha gravada (recem-instalada, ainda sem contato com o
+/// servidor) desinstala normalmente: uma instalacao que deu errado nao pode
+/// virar um programa que nao sai.
+#[cfg(windows)]
+pub fn pode_desinstalar(informada: Option<&str>) -> bool {
+    let senha = Config::get_option(OPCAO_SENHA);
+    let senha = senha.trim();
+    if senha.is_empty() {
+        return true;
+    }
+    if informada.map(str::trim) == Some(senha) {
+        return true;
+    }
+    crate::platform::message_box(
+        "Esta instalacao do AtomicDesk e gerenciada e so pode ser removida com a \
+senha de suporte desta maquina.\n\nEla aparece no cadastro do patrimonio, no atomicbio, ao lado do ID do \
+AtomicDesk.\n\nPara desinstalar, abra o Prompt de Comando como administrador e execute:\n\n    \"C:\\Program Files\\AtomicDesk\\AtomicDesk.exe\" --uninstall SENHA",
+    );
+    false
+}
+
 fn opcao(chave: &str, embutida: Option<&'static str>) -> String {
     if let Some(v) = do_arquivo(chave) {
         return v;

@@ -235,6 +235,13 @@ pub fn core_main() -> Option<CoreMainAction> {
         {
             use crate::platform;
             if args[0] == "--uninstall" {
+                // Remocao gerenciada: exige a senha de suporte desta maquina.
+                // Ver atomicbio_coletor::pode_desinstalar para o alcance real
+                // desta protecao.
+                if !crate::atomicbio_coletor::pode_desinstalar(args.get(1).map(|s| s.as_str())) {
+                    log::info!("desinstalacao recusada: senha de suporte ausente ou incorreta");
+                    return None;
+                }
                 if let Err(err) = platform::uninstall_me(true) {
                     log::error!("Failed to uninstall: {}", err);
                 }
