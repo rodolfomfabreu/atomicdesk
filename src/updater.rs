@@ -229,10 +229,18 @@ fn check_update(manually: bool) -> ResultType<()> {
         let Some(file_path) = get_update_download_file_from_url(download_url) else {
             bail!("Failed to get the file path from the URL: {}", download_url);
         };
+        log::info!("atualizacao: destino do download {}", file_path.display());
         ensure_verified_update_artifact(download_url, &file_path, artifact.size, &artifact.sha256)?;
+        log::info!(
+            "atualizacao: download concluido e sha256 conferido ({} bytes)",
+            artifact.size
+        );
         // We have checked if the `conns` is empty before, but we need to check again.
         // No need to care about the downloaded file here, because it's rare case that the `conns` are empty
         // before the download, but not empty after the download.
+        // Sem o ramo `else` abaixo este caminho era mudo: com sessao remota aberta o
+        // updater simplesmente nao instalava e nao registrava nada, e do lado de fora
+        // era indistinguivel de travamento no download.
         if has_no_active_conns() {
             #[cfg(target_os = "windows")]
             update_new_version(update_msi, version, &file_path, &artifact.sha256);
@@ -247,6 +255,8 @@ fn check_update(manually: bool) -> ResultType<()> {
                     Some(artifact.size),
                 )?;
             }
+        } else {
+            log::info!("atualizacao: adiada, ha sessao remota ativa nesta maquina");
         }
     }
     Ok(())
