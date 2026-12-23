@@ -130,6 +130,11 @@ pub fn apply_atomicdesk_policy() {
             ("hide-security-settings", "Y"),
             ("hide-server-settings", "Y"),
             ("remove-preset-password-warning", "Y"),
+            // Sem isto o updater sai logo no inicio de check_update() e so
+            // verifica quando alguem pede manualmente - ou seja, parque nenhum
+            // se atualiza sozinho. E politica de frota, nao preferencia de
+            // quem usa a maquina.
+            ("allow-auto-update", "Y"),
         ] {
             b.entry(k.to_owned()).or_insert_with(|| v.to_owned());
         }
