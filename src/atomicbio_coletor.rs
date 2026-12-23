@@ -64,59 +64,29 @@ struct Hardware {
 
 static HARDWARE: OnceLock<Hardware> = OnceLock::new();
 
-/// Arquivo `atomicbio.conf` ao lado do executavel instalado. Existe para que
-/// um unico build atenda varias unidades: o tecnico leva o MSI mais um arquivo
-/// de duas linhas com a URL e o token daquela unidade, em vez de precisarmos
-/// gerar um binario por servidor. Formato `chave=valor`, `#` comenta a linha.
+/// Opcao vinda do arquivo da unidade (`atomicdesk.conf` ao lado do
+/// executavel). Existe para que um unico build atenda varias unidades: o
+/// tecnico leva o instalador mais um arquivo de poucas linhas com a URL e o
+/// token daquela unidade, em vez de precisarmos gerar um binario por servidor.
 ///
 /// Nao e o `custom.txt` do RustDesk: aquele e verificado por assinatura contra
 /// a chave publica deles e nao temos como assinar.
-// O nome do produto e AtomicDesk, entao o arquivo por unidade e
-// "atomicdesk.conf". "atomicbio.conf" continua sendo lido depois dele, porque
-// e o nome que saiu nas primeiras builds com esse recurso.
-const ARQUIVOS_CONF: [&str; 2] = ["atomicdesk.conf", "atomicbio.conf"];
-
-/// Lido a cada consulta, de proposito: o tecnico instala o MSI e so depois
-/// copia o arquivo, entao cache de leitura unica guardaria "vazio" e exigiria
-/// reiniciar o servico. Sao poucos bytes a cada ciclo de minutos, e permite
-/// corrigir a URL de uma maquina sem reinstalar nada.
+///
+// A leitura em si fica no hbb_common, porque a politica de frota
+// (apply_atomicdesk_policy) tambem precisa dele para o api-server e nao
+// enxerga este crate. Aqui so traduzimos o prefixo: as opcoes gravadas na
+// maquina usam "atomicbio-", e no arquivo aceitamos tambem "atomicdesk-",
+// que e como o produto se chama.
 fn do_arquivo(chave: &str) -> Option<String> {
-    let exe = std::env::current_exe().ok()?;
-    let dir = exe.parent()?;
-    let txt = ARQUIVOS_CONF
-        .iter()
-        .find_map(|nome| std::fs::read_to_string(dir.join(nome)).ok())?;
-    for linha in txt.lines() {
-        let linha = linha.trim();
-        if linha.is_empty() || linha.starts_with('#') {
-            continue;
-        }
-        let Some((k, v)) = linha.split_once('=') else {
-            continue;
-        };
-        // As opcoes gravadas na maquina continuam com o prefixo "atomicbio-",
-        // que e o nome interno; no arquivo aceitamos tambem "atomicdesk-", que
-        // e como o produto se chama e o que o modelo da raiz usa.
-        let k = k.trim();
-        let alternativa = chave.strip_prefix("atomicbio-").map(|r| format!("atomicdesk-{r}"));
-        let bate = k.eq_ignore_ascii_case(chave)
-            || alternativa
-                .as_deref()
-                .is_some_and(|a| k.eq_ignore_ascii_case(a));
-        if bate {
-            let v = v.trim();
-            if !v.is_empty() {
-                return Some(v.to_owned());
-            }
-        }
+    let alternativa = chave
+        .strip_prefix("atomicbio-")
+        .map(|resto| format!("atomicdesk-{resto}"));
+    match alternativa {
+        Some(alt) => hbb_common::config::opcao_do_arquivo_atomicdesk(&[chave, &alt]),
+        None => hbb_common::config::opcao_do_arquivo_atomicdesk(&[chave]),
     }
-    None
 }
 
-/// Precedencia: arquivo da unidade > opcao gravada na maquina (--option) >
-/// padrao embutido no build. O arquivo vem primeiro de proposito: ele e a
-/// configuracao que o administrador entrega, e tem que ganhar de um valor
-/// antigo que tenha sobrado numa maquina reinstalada.
 /// Desinstalacao protegida pela senha de suporte desta maquina.
 ///
 /// O desinstalador do Windows chama o proprio executavel

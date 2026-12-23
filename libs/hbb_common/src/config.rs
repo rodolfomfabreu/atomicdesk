@@ -124,9 +124,12 @@ pub fn apply_atomicdesk_policy() {
         // projeto_pnl_api. Sem isto o cliente deriva o endereco do rendezvous
         // tirando 2 da porta (21114), que e a porta do RustDesk Server Pro e
         // nao existe na instalacao de codigo aberto - o login falharia sempre.
-        if !ATOMICDESK_API_SERVER_.is_empty() {
-            h.entry("api-server".to_owned())
-                .or_insert_with(|| ATOMICDESK_API_SERVER_.to_owned());
+        // O arquivo da unidade ganha do valor embutido: a mesma build atende
+        // hospitais com servidores diferentes.
+        let api = opcao_do_arquivo_atomicdesk(&["atomicdesk-api-server", "api-server"])
+            .unwrap_or_else(|| ATOMICDESK_API_SERVER_.to_owned());
+        if !api.is_empty() {
+            h.entry("api-server".to_owned()).or_insert_with(|| api);
         }
     }
     // Travas de interface (suporte-only): oculta telas de servidor/seguranca e
@@ -235,6 +238,42 @@ pub const RS_PUB_KEY: &str = ATOMICDESK_KEY;
 // O host e checado contra esta constante no parser da URL de release, entao
 // um servidor comprometido nao consegue redirecionar o download para outro
 // dominio: continua valendo https, sem porta explicita, sem credenciais.
+/// Arquivo de configuracao por unidade, ao lado do executavel. Permite que uma
+/// unica build sirva varias unidades, cada uma com seu servidor e seu token.
+/// "atomicbio.conf" continua aceito por ser o nome das primeiras builds.
+pub const ARQUIVOS_CONF_ATOMICDESK: [&str; 2] = ["atomicdesk.conf", "atomicbio.conf"];
+
+/// Le a primeira das `chaves` encontrada no arquivo da unidade.
+///
+/// Sem cache de proposito: o tecnico costuma instalar e so depois copiar o
+/// arquivo, e o conteudo e relido a cada consulta. Formato "chave=valor", uma
+/// por linha; linhas vazias e iniciadas por # sao ignoradas; nome de chave nao
+/// diferencia maiuscula; valor vazio conta como ausente.
+pub fn opcao_do_arquivo_atomicdesk(chaves: &[&str]) -> Option<String> {
+    let exe = std::env::current_exe().ok()?;
+    let dir = exe.parent()?;
+    let txt = ARQUIVOS_CONF_ATOMICDESK
+        .iter()
+        .find_map(|nome| std::fs::read_to_string(dir.join(nome)).ok())?;
+    for linha in txt.lines() {
+        let linha = linha.trim();
+        if linha.is_empty() || linha.starts_with('#') {
+            continue;
+        }
+        let Some((k, v)) = linha.split_once('=') else {
+            continue;
+        };
+        let k = k.trim();
+        if chaves.iter().any(|c| k.eq_ignore_ascii_case(c)) {
+            let v = v.trim();
+            if !v.is_empty() {
+                return Some(v.to_owned());
+            }
+        }
+    }
+    None
+}
+
 const ATOMICDESK_API_SERVER_: &str = match option_env!("ATOMICDESK_API_SERVER") {
     Some(s) => s,
     None => "",
