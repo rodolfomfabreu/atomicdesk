@@ -153,6 +153,7 @@ fn start_auto_update_check() -> Sender<UpdateMsg> {
 }
 
 fn start_auto_update_check_(rx_msg: Receiver<UpdateMsg>) {
+    log::info!("atualizacao: rotina iniciada, primeira verificacao em 30s");
     std::thread::sleep(INITIAL_CHECK_DELAY);
     if let Err(e) = check_update(false) {
         log::error!("Error checking for updates: {}", e);
@@ -198,17 +199,20 @@ fn check_update(manually: bool) -> ResultType<()> {
     #[cfg(not(target_os = "windows"))]
     let update_msi = false;
     if !(manually || config::Config::get_bool_option(keys::OPTION_ALLOW_AUTO_UPDATE)) {
+        log::info!("atualizacao: automatica desligada (allow-auto-update), nada a fazer");
         return Ok(());
     }
+    log::info!("atualizacao: verificando versao mais nova");
     do_check_software_update()?;
 
     let update_url = crate::common::SOFTWARE_UPDATE_URL.lock().unwrap().clone();
     if update_url.is_empty() {
-        log::debug!("No update available.");
+        log::info!("atualizacao: nenhuma versao mais nova que {}", crate::VERSION);
     } else {
+        log::info!("atualizacao: release indicada pelo servidor: {}", update_url);
         let update_format = current_update_format(update_msi);
         if update_format == "unknown" {
-            log::debug!("Automatic update is not supported on this platform.");
+            log::info!("atualizacao: formato nao suportado nesta plataforma");
             return Ok(());
         }
         let query = crate::update_metadata::UpdateArtifactQuery {
@@ -221,7 +225,7 @@ fn check_update(manually: bool) -> ResultType<()> {
         #[cfg(target_os = "windows")]
         let version = artifact.version.as_str();
         #[cfg(target_os = "windows")]
-        log::debug!("New version available: {}", &version);
+        log::info!("atualizacao: versao nova {} - baixando de {}", &version, download_url);
         let Some(file_path) = get_update_download_file_from_url(download_url) else {
             bail!("Failed to get the file path from the URL: {}", download_url);
         };
