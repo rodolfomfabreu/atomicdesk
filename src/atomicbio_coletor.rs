@@ -201,10 +201,48 @@ async fn enviar(url: String, token: String) {
     };
     let cabecalho = format!("x-atomicdesk-token: {token}");
     match crate::post_request(url, corpo.to_string(), &cabecalho).await {
-        Ok(resp) => log::trace!("atomicbio coletor: enviado ({resp})"),
+        Ok(resp) => {
+            log::trace!("atomicbio coletor: enviado ({resp})");
+            aplicar_api_server(&resp);
+        }
         // um aviso por ciclo (a cada N minutos), nao e laco rapido
         Err(e) => log::warn!("atomicbio coletor: falha no envio: {e}"),
     }
+}
+
+/// Guarda o endereco do servidor de API anunciado na resposta do heartbeat.
+///
+/// Existe para a maquina que ja esta instalada: atualizacao troca o binario e
+/// nao mexe no atomicdesk.conf, entao sem isto quem nao tivesse a chave nova
+/// ficaria sem login e sem livro de enderecos ate alguem editar o arquivo em
+/// cada maquina. Aqui o servidor avisa, e no ciclo seguinte ela sabe.
+///
+/// Fica como opcao gravada, nao como hard setting: por isso o arquivo da
+/// unidade e o valor embutido no build continuam ganhando deste. Gravamos so
+/// quando muda, para nao escrever em disco a cada ciclo.
+fn aplicar_api_server(resposta: &str) {
+    let Ok(json) = serde_json::from_str::<Value>(resposta) else {
+        return;
+    };
+    let anunciado = json
+        .get("data")
+        .and_then(|d| d.get("api_server"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim();
+    // Endereco vindo da rede: so aceitamos o que parece URL http(s), para um
+    // servidor comprometido nao conseguir apontar o cliente para algo
+    // arbitrario de outro esquema.
+    if anunciado.is_empty()
+        || !(anunciado.starts_with("http://") || anunciado.starts_with("https://"))
+    {
+        return;
+    }
+    if Config::get_option("api-server").trim() == anunciado {
+        return;
+    }
+    log::info!("atomicbio coletor: servidor de API definido para {anunciado}");
+    Config::set_option("api-server".to_owned(), anunciado.to_owned());
 }
 
 fn host_da_url(url: &str) -> String {
