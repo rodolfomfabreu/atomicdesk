@@ -203,46 +203,88 @@ async fn enviar(url: String, token: String) {
     match crate::post_request(url, corpo.to_string(), &cabecalho).await {
         Ok(resp) => {
             log::trace!("atomicbio coletor: enviado ({resp})");
-            aplicar_api_server(&resp);
+            aplicar_configuracoes(&resp);
         }
         // um aviso por ciclo (a cada N minutos), nao e laco rapido
         Err(e) => log::warn!("atomicbio coletor: falha no envio: {e}"),
     }
 }
 
-/// Guarda o endereco do servidor de API anunciado na resposta do heartbeat.
+/// Chaves que o servidor pode definir pela resposta do heartbeat.
+///
+/// Lista fechada de proposito. Aceitar qualquer chave deixaria um servidor
+/// comprometido - ou alguem no meio do caminho - mexer na politica de
+/// seguranca da maquina (esconder avisos, trocar o servidor de conexao,
+/// liberar a troca de senha). Cada chave abaixo tem validacao propria em
+/// `valor_aceito`.
+const CONFIG_ACEITAS: [&str; 2] = ["api-server", "atomicbio-intervalo"];
+
+fn valor_aceito(chave: &str, valor: &str) -> bool {
+    match chave {
+        // Endereco vindo da rede: so http(s), para nao apontar o cliente
+        // para outro esquema.
+        "api-server" => valor.starts_with("http://") || valor.starts_with("https://"),
+        // Mesmos limites do intervalo local.
+        "atomicbio-intervalo" => valor
+            .parse::<u64>()
+            .map(|n| (1..=60).contains(&n))
+            .unwrap_or(false),
+        _ => false,
+    }
+}
+
+/// Aplica as configuracoes que o servidor anunciou na resposta do heartbeat.
 ///
 /// Existe para a maquina que ja esta instalada: atualizacao troca o binario e
-/// nao mexe no atomicdesk.conf, entao sem isto quem nao tivesse a chave nova
-/// ficaria sem login e sem livro de enderecos ate alguem editar o arquivo em
-/// cada maquina. Aqui o servidor avisa, e no ciclo seguinte ela sabe.
+/// nao mexe no atomicdesk.conf, entao uma chave nova so chegaria se alguem
+/// editasse o arquivo em cada maquina. Aqui o servidor avisa e no ciclo
+/// seguinte ela sabe - e a mesma porta serve para o que vier depois, sem
+/// tocar no agente de novo.
 ///
-/// Fica como opcao gravada, nao como hard setting: por isso o arquivo da
-/// unidade e o valor embutido no build continuam ganhando deste. Gravamos so
+/// Ficam como opcao gravada, nao como hard setting: por isso o arquivo da
+/// unidade e o valor embutido no build continuam ganhando delas. Gravamos so
 /// quando muda, para nao escrever em disco a cada ciclo.
-fn aplicar_api_server(resposta: &str) {
+fn aplicar_configuracoes(resposta: &str) {
     let Ok(json) = serde_json::from_str::<Value>(resposta) else {
         return;
     };
-    let anunciado = json
-        .get("data")
-        .and_then(|d| d.get("api_server"))
-        .and_then(|v| v.as_str())
-        .unwrap_or("")
-        .trim();
-    // Endereco vindo da rede: so aceitamos o que parece URL http(s), para um
-    // servidor comprometido nao conseguir apontar o cliente para algo
-    // arbitrario de outro esquema.
-    if anunciado.is_empty()
-        || !(anunciado.starts_with("http://") || anunciado.starts_with("https://"))
-    {
+    let Some(dados) = json.get("data") else {
         return;
+    };
+
+    // `configuracoes` e o formato atual; `api_server` solto e como a primeira
+    // versao anunciava, e segue aceito para nao exigir que servidor e agente
+    // sejam atualizados juntos.
+    let mut pares: Vec<(String, String)> = Vec::new();
+    if let Some(mapa) = dados.get("configuracoes").and_then(|c| c.as_object()) {
+        for (k, v) in mapa {
+            if let Some(texto) = v.as_str() {
+                pares.push((k.to_owned(), texto.trim().to_owned()));
+            } else if v.is_number() {
+                pares.push((k.to_owned(), v.to_string()));
+            }
+        }
     }
-    if Config::get_option("api-server").trim() == anunciado {
-        return;
+    if let Some(antigo) = dados.get("api_server").and_then(|v| v.as_str()) {
+        if !pares.iter().any(|(k, _)| k == "api-server") {
+            pares.push(("api-server".to_owned(), antigo.trim().to_owned()));
+        }
     }
-    log::info!("atomicbio coletor: servidor de API definido para {anunciado}");
-    Config::set_option("api-server".to_owned(), anunciado.to_owned());
+
+    for (chave, valor) in pares {
+        if valor.is_empty() || !CONFIG_ACEITAS.contains(&chave.as_str()) {
+            continue;
+        }
+        if !valor_aceito(&chave, &valor) {
+            log::warn!("atomicbio coletor: valor recusado para {chave}");
+            continue;
+        }
+        if Config::get_option(&chave).trim() == valor {
+            continue;
+        }
+        log::info!("atomicbio coletor: {chave} definido pelo servidor");
+        Config::set_option(chave, valor);
+    }
 }
 
 fn host_da_url(url: &str) -> String {
