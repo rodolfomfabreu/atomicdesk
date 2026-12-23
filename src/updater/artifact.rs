@@ -162,10 +162,19 @@ fn read_limited_response_bytes<R: Read>(
 
 pub fn get_update_download_file_from_url(url: &str) -> Option<PathBuf> {
     let parsed = url::Url::parse(url).ok()?;
+    // Com host proprio o caminho nao tem dono/repo na frente, so
+    // /releases/download/<tag>/<arquivo>. Sem UPDATE_HOST continua valendo
+    // apenas o github.com do RustDesk, com os seis segmentos de sempre.
+    let host_proprio = hbb_common::config::UPDATE_HOST;
+    let host = if host_proprio.is_empty() {
+        "github.com"
+    } else {
+        host_proprio
+    };
     // Check the raw prefix before Url normalizes default ports.
-    if !url.starts_with("https://github.com/")
+    if !url.starts_with(&format!("https://{host}/"))
         || parsed.scheme() != "https"
-        || parsed.host_str() != Some("github.com")
+        || parsed.host_str() != Some(host)
         || !parsed.username().is_empty()
         || parsed.password().is_some()
         || parsed.port().is_some()
@@ -175,20 +184,16 @@ pub fn get_update_download_file_from_url(url: &str) -> Option<PathBuf> {
         return None;
     }
 
-    let mut segments = parsed.path_segments()?;
-    let owner = segments.next()?;
-    let repo = segments.next()?;
-    let releases = segments.next()?;
-    let download = segments.next()?;
-    let tag = segments.next()?;
-    let filename = segments.next()?;
+    let segmentos: Vec<&str> = parsed.path_segments()?.collect();
+    let (releases, download, tag, filename) = match segmentos.as_slice() {
+        ["rustdesk", "rustdesk", r, d, t, f] if host_proprio.is_empty() => (*r, *d, *t, *f),
+        [r, d, t, f] if !host_proprio.is_empty() => (*r, *d, *t, *f),
+        _ => return None,
+    };
 
-    if owner != "rustdesk"
-        || repo != "rustdesk"
-        || releases != "releases"
+    if releases != "releases"
         || download != "download"
         || tag.is_empty()
-        || segments.next().is_some()
         || !is_plain_update_filename(filename)
     {
         return None;
