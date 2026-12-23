@@ -175,6 +175,20 @@ jobs:
           esac
           echo "VERSION=$V" >> $GITHUB_ENV
           echo "Versao desta build: $V"
+          # O nome dos instaladores sai do Cargo.toml e o da release sai do
+          # upload-tag. Divergindo, o metadado declara uma versao e a tag diz
+          # outra, e o cliente recusa a atualizacao por inconsistencia - o
+          # build termina verde e so a maquina do usuario reclama. Quando a
+          # tag e uma versao (nao 'nightly'), as duas tem que ser a mesma.
+          case "${TAG_NAME}" in
+            [0-9]*.[0-9]*.[0-9]*)
+              if [ "${TAG_NAME}" != "$V" ]; then
+                echo "upload-tag '${TAG_NAME}' difere da versao do Cargo.toml '$V'." >&2
+                echo "Suba a versao no Cargo.toml ou corrija a tag." >&2
+                exit 1
+              fi
+              ;;
+          esac
           # O build roda com --locked, que recusa Cargo.lock desatualizado, e
           # bumpar so o Cargo.toml quebrava a build na etapa de dependencias.
           # Aqui a versao do pacote raiz no lock e alinhada com a do manifesto
