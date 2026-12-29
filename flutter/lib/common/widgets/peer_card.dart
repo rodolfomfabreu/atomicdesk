@@ -234,6 +234,7 @@ class _PeerCardState extends State<_PeerCard>
                     ],
                   ).marginOnly(top: 2),
                 ),
+                if (_mostraInfoMaquina()) _botaoInfoMaquina(peer),
                 isPortrait
                     ? checkBoxOrActionMorePortrait(peer)
                     : checkBoxOrActionMoreLandscape(peer, isTile: true),
@@ -374,6 +375,7 @@ class _PeerCardState extends State<_PeerCard>
                           style: Theme.of(context).textTheme.titleSmall,
                         )),
                       ]).paddingSymmetric(vertical: 8)),
+                      if (_mostraInfoMaquina()) _botaoInfoMaquina(peer),
                       checkBoxOrActionMoreLandscape(peer, isTile: false),
                     ],
                   ).paddingSymmetric(horizontal: 12.0),
@@ -482,6 +484,43 @@ class _PeerCardState extends State<_PeerCard>
       },
       onPointerUp: (_) => _showPeerMenu(peer.id),
       child: build_more(context));
+
+  /// Atalho das informacoes da maquina direto no cartao.
+  ///
+  /// A mesma acao existe nos tres pontinhos (_infoMaquinaAction), mas no
+  /// suporte ela e o que mais se usa: saber de que maquina se trata antes de
+  /// conectar. Aqui fica a um clique.
+  ///
+  /// So na lista de enderecos, que e de onde esses dados vem - nas abas de
+  /// recentes e favoritos nao ha patrimonio por tras. E nunca no modo de
+  /// selecao multipla, onde o espaco e do checkbox.
+  bool _mostraInfoMaquina() {
+    final PeerTabModel peerTabModel = Provider.of(context);
+    if (peerTabModel.multiSelectionMode) return false;
+    return peerTabModel.currentTab == PeerTabIndex.ab.index;
+  }
+
+  // MouseRegion + GestureDetector em vez de InkWell: o cartao tem um Card por
+  // cima (logo, um Material), mas o tile nao, e o InkWell exige Material
+  // ancestral para o splash. Assim o mesmo botao serve aos dois layouts.
+  Widget _botaoInfoMaquina(Peer peer) => MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          onTap: () => mostrarInfoMaquina(peer.id),
+          child: Tooltip(
+            message: translate('Machine information'),
+            child: Icon(
+              Icons.info_outline,
+              size: 18,
+              color: Theme.of(context)
+                  .textTheme
+                  .titleLarge
+                  ?.color
+                  ?.withOpacity(0.55),
+            ).paddingAll(2),
+          ),
+        ),
+      );
 
   bool _shouldBuildPasswordIcon(Peer peer) {
     if (gFFI.peerTabModel.currentTab != PeerTabIndex.ab.index) return false;
