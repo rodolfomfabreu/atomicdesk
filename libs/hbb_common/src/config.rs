@@ -105,31 +105,65 @@ pub fn apply_atomicdesk_policy() {
         h.entry("salt".to_owned())
             .or_insert_with(|| PRESET_SALT.to_owned());
     }
-    // Servidor e chave tambem como hard settings, nao so em RENDEZVOUS_SERVERS.
-    // using_public_server() le a opcao "custom-rendezvous-server", e get_api_server()
-    // deriva dela: sem isso o cliente conecta no servidor certo mas se comporta como
-    // se estivesse na infraestrutura publica do RustDesk (inclusive apontando a API
-    // para la). Aditivo como o resto: um custom.txt futuro continua tendo prioridade.
+    // Servidor, chave e API.
+    //
+    // 2026-12-29: isto vivia em HARD_SETTINGS e NAO funcionava. Esse mapa so e
+    // consultado para "password"/"salt", "conn-type" e as travas booleanas
+    // hide-*; Config::get_option() nunca olha para ele. O efeito pratico era
+    // grave e silencioso: get_key() faz
+    //
+    //     let mut key = Config::get_option("key");
+    //     if key.is_empty() { key = config::RS_PUB_KEY; }
+    //
+    // ou seja, com a chave invisivel o cliente falava com o NOSSO servidor
+    // usando a chave publica do RustDesk. O hbbs nao decifrava, nao respondia,
+    // e a conexao morria em "Failed to secure tcp: deadline has elapsed" depois
+    // de 18 s. O servidor certo aparecia no log porque vem de RENDEZVOUS_SERVERS,
+    // o que escondia o problema. Pela mesma razao using_public_server() dizia
+    // "sim": o cliente se comportava como se estivesse na infraestrutura publica.
+    //
+    // OVERWRITE_SETTINGS e o mapa que get_option() le com prioridade maxima, e
+    // e onde politica de frota deve morar: o usuario nao aponta o cliente para
+    // outro servidor. or_insert_with mantem o custom.txt com prioridade.
     {
-        let mut h = HARD_SETTINGS.write().unwrap();
+        let mut ow = OVERWRITE_SETTINGS.write().unwrap();
         if !ATOMICDESK_SERVER.is_empty() {
-            h.entry("custom-rendezvous-server".to_owned())
+            ow.entry("custom-rendezvous-server".to_owned())
                 .or_insert_with(|| ATOMICDESK_SERVER.to_owned());
         }
         if !ATOMICDESK_KEY.is_empty() {
-            h.entry("key".to_owned())
+            ow.entry("key".to_owned())
                 .or_insert_with(|| ATOMICDESK_KEY.to_owned());
         }
-        // Servidor de API (login e livro de enderecos), atendido pelo
-        // projeto_pnl_api. Sem isto o cliente deriva o endereco do rendezvous
-        // tirando 2 da porta (21114), que e a porta do RustDesk Server Pro e
-        // nao existe na instalacao de codigo aberto - o login falharia sempre.
-        // O arquivo da unidade ganha do valor embutido: a mesma build atende
-        // hospitais com servidores diferentes.
-        let api = opcao_do_arquivo_atomicdesk(&["atomicdesk-api-server", "api-server"])
-            .unwrap_or_else(|| ATOMICDESK_API_SERVER_.to_owned());
-        if !api.is_empty() {
-            h.entry("api-server".to_owned()).or_insert_with(|| api);
+    }
+    // Servidor de API (login e livro de enderecos), atendido pelo projeto_pnl_api.
+    // Sem isto o cliente deriva o endereco do rendezvous tirando 2 da porta
+    // (21114), que e a porta do RustDesk Server Pro e nao existe na instalacao de
+    // codigo aberto - o login falharia sempre.
+    //
+    // Aqui a precedencia e outra, e de proposito: o arquivo da unidade ganha de
+    // tudo (OVERWRITE_SETTINGS), mas o valor embutido no build fica como simples
+    // padrao (DEFAULT_SETTINGS) para nao atropelar o que o heartbeat anuncia e
+    // grava nas opcoes da maquina. Trocar o endereco da API pelo servidor
+    // continua valendo sem reinstalar nada.
+    {
+        match opcao_do_arquivo_atomicdesk(&["atomicdesk-api-server", "api-server"]) {
+            Some(api) if !api.is_empty() => {
+                OVERWRITE_SETTINGS
+                    .write()
+                    .unwrap()
+                    .entry("api-server".to_owned())
+                    .or_insert_with(|| api);
+            }
+            _ => {
+                if !ATOMICDESK_API_SERVER_.is_empty() {
+                    DEFAULT_SETTINGS
+                        .write()
+                        .unwrap()
+                        .entry("api-server".to_owned())
+                        .or_insert_with(|| ATOMICDESK_API_SERVER_.to_owned());
+                }
+            }
         }
     }
     // Travas de interface (suporte-only): oculta telas de servidor/seguranca e
