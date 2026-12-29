@@ -141,11 +141,6 @@ pub fn apply_atomicdesk_policy() {
             ("hide-security-settings", "Y"),
             ("hide-server-settings", "Y"),
             ("remove-preset-password-warning", "Y"),
-            // Sem isto o updater sai logo no inicio de check_update() e so
-            // verifica quando alguem pede manualmente - ou seja, parque nenhum
-            // se atualiza sozinho. E politica de frota, nao preferencia de
-            // quem usa a maquina.
-            ("allow-auto-update", "Y"),
             // Esconde o botao de parar o servico. Parar grava stop-service=Y,
             // que persiste entre reinicios: qualquer pessoa na maquina
             // desligava o suporte remoto em dois cliques e ficava inacessivel
@@ -167,6 +162,22 @@ pub fn apply_atomicdesk_policy() {
         ] {
             d.entry(k.to_owned()).or_insert_with(|| v.to_owned());
         }
+    }
+    // Atualizacao automatica: politica de frota, nao preferencia de quem usa
+    // a maquina - por isso OVERWRITE_SETTINGS, que ganha do valor gravado.
+    //
+    // 2026-12-29: isto estava em BUILTIN_SETTINGS e nao surtia efeito nenhum.
+    // O updater le com Config::get_bool_option, que resolve por
+    // OVERWRITE_SETTINGS -> opcoes gravadas -> DEFAULT_SETTINGS; BUILTIN_SETTINGS
+    // nunca entra nessa cadeia (so alimenta as travas de interface). Como
+    // "allow-auto-update" comeca com "allow-", option2bool exige exatamente
+    // "Y": valor ausente virava `false`, e toda instalacao nova nascia com a
+    // atualizacao automatica desligada. As maquinas que se atualizaram sozinhas
+    // ate aqui foram as que tiveram a opcao ligada a mao.
+    {
+        let mut ow = OVERWRITE_SETTINGS.write().unwrap();
+        ow.entry("allow-auto-update".to_owned())
+            .or_insert_with(|| "Y".to_owned());
     }
     // Desativa a checagem de atualizacao que aponta pro api.rustdesk.com.
     {
