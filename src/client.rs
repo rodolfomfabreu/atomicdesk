@@ -857,6 +857,9 @@ impl Client {
         };
 
         let switch_code = interface.get_switch_code();
+        // Ver crate::token_do_rendezvous: por padrao o token nao vai, porque o
+        // hbbs OSS nao o le e exigi-lo trava o aperto de mao.
+        let token = crate::token_do_rendezvous(&token);
         let legacy_secure = !key.is_empty() && (!token.is_empty() || !switch_code.is_empty());
         let carries_offer = webrtc_offerer.as_ref().and_then(|g| g.stream()).is_some();
         // Counted from before the key exchange, so the exchange spends the UDP NAT test's own
@@ -1798,6 +1801,9 @@ impl Client {
         let mut succeed = false;
         let mut uuid = "".to_owned();
         let mut ipv4 = true;
+        // Mesmo motivo de _start_inner.
+        let token_rv = crate::token_do_rendezvous(token);
+        let token = token_rv.as_str();
 
         for i in 1..=3 {
             // use different socket due to current hbbs implementation requiring different nat address for each attempt
@@ -5209,11 +5215,15 @@ pub async fn hc_connection(
     rendezvous_server: String,
     token: &str,
 ) -> Option<tokio::sync::mpsc::UnboundedSender<()>> {
+    // Antes da guarda de proposito: o hc_connection_ chama secure_tcp sempre,
+    // sem olhar o token. Se deixassemos o health check subir com o token ja
+    // esvaziado, ele ficaria morrendo no timeout de 18 s em segundo plano.
+    // Sem token, nao sobe.
+    let token = crate::token_do_rendezvous(token);
     if feedback == 0 || rendezvous_server.is_empty() || token.is_empty() {
         return None;
     }
     let (tx, rx) = unbounded_channel::<()>();
-    let token = token.to_owned();
     tokio::spawn(async move {
         allow_err!(hc_connection_(rendezvous_server, rx, token).await);
     });

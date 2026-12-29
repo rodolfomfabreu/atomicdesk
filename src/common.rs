@@ -2347,6 +2347,39 @@ async fn key_exchange(conn: &mut Stream, key: &str, log_on_success: bool) -> Res
     Ok(false)
 }
 
+/// Token a usar no canal do rendezvous.
+///
+/// 2026-12-29: o campo `token` do rendezvous so e lido pelo RustDesk Server
+/// Pro; o hbbs de codigo aberto ignora. Mas mandar o token obriga o cliente a
+/// cifrar o canal antes (`legacy_secure` em client.rs), e nessa troca quem
+/// fala primeiro e o SERVIDOR:
+///
+///     match timeout(READ_TIMEOUT, conn.next()).await?   // espera o KeyExchange
+///
+/// Um hbbs OSS nao inicia essa troca. Verificado no servidor, conectando em
+/// 127.0.0.1:21116 e aguardando 6 s: nao chega byte nenhum. Os dois lados
+/// ficam esperando e a conexao morre em "Failed to secure tcp: deadline has
+/// elapsed" depois dos 18 s de READ_TIMEOUT - so quando ha token, ou seja, so
+/// depois que o usuario entra na conta. Deslogado sempre funcionou.
+///
+/// Por isso o padrao e NAO mandar o token: nao se perde nada contra um
+/// servidor que nao o le, e nada trafega em claro, porque nada e enviado. Quem
+/// usa servidor Pro liga de volta com `atomicdesk-token-rendezvous=Y`.
+///
+/// A comparacao e com a string "Y" de proposito, sem get_bool_option: para um
+/// nome que nao comeca com "enable-" nem "allow-", option2bool trata valor
+/// ausente como verdadeiro, que seria o oposto do padrao que queremos.
+pub fn token_do_rendezvous(token: &str) -> String {
+    if token.is_empty() {
+        return String::new();
+    }
+    if hbb_common::config::Config::get_option("atomicdesk-token-rendezvous") == "Y" {
+        token.to_owned()
+    } else {
+        String::new()
+    }
+}
+
 pub async fn secure_tcp(conn: &mut Stream, key: &str) -> ResultType<()> {
     secure_tcp_impl(conn, key, true).await
 }
