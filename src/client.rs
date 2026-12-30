@@ -861,6 +861,18 @@ impl Client {
         // hbbs OSS nao o le e exigi-lo trava o aperto de mao.
         let token = crate::token_do_rendezvous(&token);
         let legacy_secure = !key.is_empty() && (!token.is_empty() || !switch_code.is_empty());
+        // Diagnostico (2026-12-30): o aperto de mao com o hbbs OSS trava 18 s e
+        // nao consegui determinar pela leitura qual das duas condicoes o
+        // dispara quando o usuario esta logado. Esta linha responde na proxima
+        // tentativa; pode sair depois que a causa estiver resolvida.
+        log::info!(
+            "diag legacy_secure={} key_vazia={} token_vazio={} switch_vazio={} offer={}",
+            legacy_secure,
+            key.is_empty(),
+            token.is_empty(),
+            switch_code.is_empty(),
+            webrtc_offerer.as_ref().and_then(|g| g.stream()).is_some(),
+        );
         let carries_offer = webrtc_offerer.as_ref().and_then(|g| g.stream()).is_some();
         // Counted from before the key exchange, so the exchange spends the UDP NAT test's own
         // wait rather than replacing it: the test runs beside both.
